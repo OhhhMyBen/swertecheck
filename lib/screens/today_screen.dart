@@ -217,11 +217,92 @@ class TodayScreen extends StatelessWidget {
         const SizedBox(height: 16),
 
         // Result Cards
-        for (final draw in draws) ...[
-          _TodayDrawCard(draw: draw, palette: p, ballScale: state.uiScale),
-          const SizedBox(height: 16),
+        if (!state.initialized && draws.isEmpty)
+          SwerteCard(
+            palette: p,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 28),
+              child: Column(
+                children: [
+                  CircularProgressIndicator(color: p.primary),
+                  const SizedBox(height: 12),
+                  Text(
+                    tl ? 'Kinukuha ang pinakabagong resulta...' : 'Loading latest PCSO results...',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: p.onSurfaceMuted),
+                  ),
+                ],
+              ),
+            ),
+          )
+        else if (draws.isEmpty)
+          SwerteCard(
+            palette: p,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 20),
+              child: Column(
+                children: [
+                  Text(
+                    tl ? 'Walang resulta para sa napiling kategorya.' : 'No draws found for this filter.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: p.onSurfaceMuted),
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    onPressed: () {
+                      state.setTodayFilter('all');
+                      state.refreshTodaysResults();
+                    },
+                    style: FilledButton.styleFrom(backgroundColor: p.primary, foregroundColor: p.onPrimary),
+                    child: Text(tl ? 'Ipakita Lahat at I-update' : 'Show All & Refresh'),
+                  ),
+                ],
+              ),
+            ),
+          )
+        else ...[
+          if (!_hasDrawFromToday(draws))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: p.primaryTint,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: p.outline),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.info_outline, size: 20, color: p.onPrimaryTint),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        tl
+                            ? 'Wala pang bola ngayon — ipinapakita ang pinakabagong resulta.'
+                            : "No draw results for today yet — showing latest PCSO results.",
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: p.onPrimaryTint,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          for (final draw in draws) ...[
+            _TodayDrawCard(draw: draw, palette: p, ballScale: state.uiScale),
+            const SizedBox(height: 16),
+          ],
         ],
       ],
+    );
+  }
+
+  bool _hasDrawFromToday(List<LottoDraw> draws) {
+    final now = DateTime.now();
+    return draws.any(
+      (d) => d.drawDate.year == now.year && d.drawDate.month == now.month && d.drawDate.day == now.day,
     );
   }
 }

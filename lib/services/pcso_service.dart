@@ -38,7 +38,7 @@ class PcsoService {
     // 1. Try direct PCSO portal first
     final direct = await _tryDirectPcso(
       gameCode: 'all',
-      startDate: now.subtract(const Duration(days: 1)),
+      startDate: now.subtract(const Duration(days: 7)),
       endDate: now,
       markAsToday: true,
     );
@@ -46,12 +46,13 @@ class PcsoService {
       return direct;
     }
 
-    // 2. Fallback to live PCSO results feed via PhilNews WP JSON API
+    // 2. Fallback to live PCSO results feed via PhilNews WP JSON API (fast 25-post fetch)
     return _fetchFromPhilNews(
-      startDate: now.subtract(const Duration(days: 2)),
+      startDate: now.subtract(const Duration(days: 7)),
       endDate: now,
       gameCode: 'all',
       markLatestAsToday: true,
+      perPage: 25,
     );
   }
 
@@ -228,6 +229,7 @@ class PcsoService {
     required DateTime endDate,
     required String gameCode,
     required bool markLatestAsToday,
+    int perPage = 100,
   }) async {
     final fetchedAt = DateTime.now();
     try {
@@ -237,7 +239,7 @@ class PcsoService {
 
       final queryParams = <String, String>{
         'categories': philNewsPcsoCategoryId.toString(),
-        'per_page': '100',
+        'per_page': perPage.toString(),
         '_fields': 'date,title,content',
       };
 

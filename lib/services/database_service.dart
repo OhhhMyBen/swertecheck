@@ -300,12 +300,35 @@ class DatabaseService {
 
   Future<List<LottoDraw>> getTodaysDraws() async {
     final db = await database;
-    final rows = await db.query(
+    final now = DateTime.now();
+    final todayStart = DateTime(now.year, now.month, now.day).toIso8601String();
+
+    // 1. Check if there are actual draws from today
+    final todayRows = await db.query(
       'draw_results',
-      where: 'is_today = 1',
+      where: 'draw_date >= ?',
+      whereArgs: [todayStart],
       orderBy: 'draw_date DESC',
     );
-    return rows.map(LottoDraw.fromMap).toList();
+    if (todayRows.isNotEmpty) {
+      return todayRows.map(LottoDraw.fromMap).toList();
+    }
+
+    // 2. Otherwise, fall back to the latest draw per game (e.g. before 2PM/5PM/9PM draws)
+    final allRows = await db.query(
+      'draw_results',
+      orderBy: 'draw_date DESC',
+      limit: 60,
+    );
+    final latestByGame = <String, LottoDraw>{};
+    for (final row in allRows) {
+      final draw = LottoDraw.fromMap(row);
+      final key = draw.category == DrawCategory.daily
+          ? '${draw.gameCode}-${draw.drawTimeLabel}'
+          : draw.gameCode;
+      latestByGame.putIfAbsent(key, () => draw);
+    }
+    return latestByGame.values.toList();
   }
 
   Future<List<LottoDraw>> queryPastDraws({

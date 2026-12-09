@@ -14,24 +14,8 @@ class MyNumbersScreen extends StatefulWidget {
 }
 
 class _MyNumbersScreenState extends State<MyNumbersScreen> {
-  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
-
-  static const _drawerGames = [
-    ('all', 'All Lotto Games', 'Show all saved bets'),
-    ('6/58', 'Ultra Lotto 6/58', 'Tue, Fri, Sun • 9:00 PM'),
-    ('6/55', 'Grand Lotto 6/55', 'Mon, Wed, Sat • 9:00 PM'),
-    ('6/49', 'Super Lotto 6/49', 'Tue, Thu, Sun • 9:00 PM'),
-    ('6/45', 'Mega Lotto 6/45', 'Mon, Wed, Fri • 9:00 PM'),
-    ('6/42', 'Lotto 6/42', 'Tue, Thu, Sat • 9:00 PM'),
-    ('6D', '6D Lotto', 'Tue, Thu, Sat • 9:00 PM'),
-    ('4D', '4D Lotto', 'Mon, Wed, Fri • 9:00 PM'),
-    ('3D', '3D Lotto (Swertres)', 'Daily 2PM, 5PM, 9PM'),
-    ('2D', '2D Lotto (EZ2)', 'Daily 2PM, 5PM, 9PM'),
-  ];
-
   void _showTapToPickModal(BuildContext context, {String? initialGame}) {
-    final game = initialGame ??
-        (widget.state.selectedBetGame == 'all' ? '6/55' : widget.state.selectedBetGame);
+    final game = initialGame ?? '6/55';
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -92,245 +76,38 @@ class _MyNumbersScreenState extends State<MyNumbersScreen> {
     }
   }
 
-  String _selectedGameLabel() {
-    for (final g in _drawerGames) {
-      if (g.$1.toLowerCase() == widget.state.selectedBetGame.toLowerCase()) {
-        return g.$2;
-      }
-    }
-    return 'All Lotto Games';
-  }
-
   @override
   Widget build(BuildContext context) {
     final p = widget.state.palette;
     final tl = widget.state.isTagalog;
-    final matches = widget.state.filteredTicketMatches;
+    final matches = widget.state.ticketMatches;
 
-    return Scaffold(
-      key: _scaffoldKey,
-      backgroundColor: p.surface,
-      drawer: Drawer(
-        backgroundColor: p.surfaceCard,
-        child: SafeArea(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      tl ? 'Piliin ang Larong Tinayaan' : 'Choose Lotto Game',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                        color: p.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      tl
-                          ? 'Awtomatikong mag-a-update kapag may resulta na'
-                          : 'Your bets update automatically when results arrive',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: p.onSurfaceMuted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const Divider(height: 1),
-              Expanded(
-                child: ListView.builder(
-                  padding: const EdgeInsets.all(12),
-                  itemCount: _drawerGames.length,
-                  itemBuilder: (ctx, i) {
-                    final (code, title, schedule) = _drawerGames[i];
-                    final selected =
-                        widget.state.selectedBetGame.toLowerCase() == code.toLowerCase();
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: InkWell(
-                        onTap: () {
-                          widget.state.setSelectedBetGame(code);
-                          Navigator.of(ctx).pop();
-                        },
-                        borderRadius: BorderRadius.circular(12),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                          decoration: BoxDecoration(
-                            color: selected ? p.primaryTint : Colors.transparent,
-                            borderRadius: BorderRadius.circular(12),
-                            border: selected ? Border.all(color: p.primary, width: 1.5) : null,
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      title,
-                                      style: TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w700,
-                                        color: selected ? p.primary : p.onSurface,
-                                      ),
-                                    ),
-                                    Text(
-                                      schedule,
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        color: p.onSurfaceMuted,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              if (selected) Icon(Icons.check_circle, color: p.primary, size: 22),
-                            ],
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: FilledButton.icon(
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                    _showTapToPickModal(context);
-                  },
-                  icon: const Icon(Icons.add_circle_outline),
-                  label: Text(tl ? 'Maglagay ng Taya' : 'Place New Bet'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: p.emeraldDeep,
-                    foregroundColor: Colors.white,
-                    minimumSize: const Size(double.infinity, 48),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                ),
-              ),
-            ],
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+      children: [
+        Text(
+          tl ? 'Mga Naka-save Kong Numero' : 'My Saved Numbers',
+          style: TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.w800,
+            color: p.onSurface,
+            letterSpacing: -0.25,
           ),
         ),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
-        children: [
-          Row(
-            children: [
-              IconButton(
-                onPressed: () => _scaffoldKey.currentState?.openDrawer(),
-                icon: Icon(Icons.menu, color: p.onSurface, size: 28),
-                tooltip: tl ? 'Piliin ang Laro' : 'Choose Lotto Game',
-                style: IconButton.styleFrom(
-                  backgroundColor: p.surfaceCard,
-                  side: BorderSide(color: p.outline),
-                  minimumSize: const Size(48, 48),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      tl ? 'Mga Naka-save Kong Numero' : 'My Saved Numbers',
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w800,
-                        color: p.onSurface,
-                        letterSpacing: -0.25,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      tl
-                          ? 'Awtomatikong tinitingnan pagkatapos ng bawat draw'
-                          : 'Automatically checked after every draw',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: p.onSurfaceSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+        const SizedBox(height: 4),
+        Text(
+          tl
+              ? 'Awtomatikong tinitingnan pagkatapos ng bawat draw'
+              : 'Automatically checked after every draw',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+            color: p.onSurfaceSecondary,
           ),
-          const SizedBox(height: 12),
+        ),
+        const SizedBox(height: 16),
 
-          // Active Bet Game Chip + Quick Refresh
-          Row(
-            children: [
-              Expanded(
-                child: InkWell(
-                  onTap: () => _scaffoldKey.currentState?.openDrawer(),
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: p.primaryTint,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: p.outline),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(Icons.confirmation_number, size: 18, color: p.onPrimaryTint),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            '${tl ? "Laro:" : "Game:"} ${_selectedGameLabel()}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              color: p.onPrimaryTint,
-                            ),
-                          ),
-                        ),
-                        Icon(Icons.arrow_drop_down, color: p.onPrimaryTint),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              OutlinedButton.icon(
-                onPressed: widget.state.isFetchingToday
-                    ? null
-                    : () => widget.state.refreshTodaysResults(),
-                icon: widget.state.isFetchingToday
-                    ? SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: p.primary),
-                      )
-                    : Icon(Icons.refresh, size: 18, color: p.primary),
-                label: Text(
-                  tl ? 'Suriin' : 'Check',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: p.primary),
-                ),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(84, 44),
-                  side: BorderSide(color: p.primary),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-
-          // Full-Width Tap-to-Pick Add Button
+        // Full-Width Tap-to-Pick Add Button
           SizedBox(
             width: double.infinity,
             child: FilledButton.icon(
@@ -403,8 +180,7 @@ class _MyNumbersScreenState extends State<MyNumbersScreen> {
               ),
               const SizedBox(height: 16),
             ],
-        ],
-      ),
+      ],
     );
   }
 }

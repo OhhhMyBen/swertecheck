@@ -303,7 +303,7 @@ class DatabaseService {
     final now = DateTime.now();
     final todayStart = DateTime(now.year, now.month, now.day).toIso8601String();
 
-    // 1. Check if there are actual draws from today
+    // 1. Check if there are actual draws from today (deduplicated per game/slot)
     final todayRows = await db.query(
       'draw_results',
       where: 'draw_date >= ?',
@@ -311,7 +311,16 @@ class DatabaseService {
       orderBy: 'draw_date DESC',
     );
     if (todayRows.isNotEmpty) {
-      return todayRows.map(LottoDraw.fromMap).toList();
+      final latestToday = <String, LottoDraw>{};
+      for (final row in todayRows) {
+        final draw = LottoDraw.fromMap(row);
+        final code = draw.gameCode.toUpperCase();
+        final key = (code == '3D' || code == '2D')
+            ? '$code-${draw.drawTimeLabel.toUpperCase()}'
+            : code;
+        latestToday.putIfAbsent(key, () => draw);
+      }
+      return latestToday.values.toList();
     }
 
     // 2. Otherwise, fall back to the latest draw per game (e.g. before 2PM/5PM/9PM draws)

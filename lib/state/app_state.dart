@@ -146,18 +146,29 @@ class SwerteAppState extends ChangeNotifier {
   }
 
   List<LottoDraw> get filteredTodaysDraws {
-    final list = switch (_todayFilter) {
+    final raw = switch (_todayFilter) {
       'jackpot' => _todaysDraws.where((d) => d.category == DrawCategory.jackpot).toList(),
       'daily' => _todaysDraws.where((d) => d.category == DrawCategory.daily).toList(),
       _ => List<LottoDraw>.from(_todaysDraws),
     };
-    list.sort((a, b) {
+    raw.sort((a, b) {
       final idxA = _orderIndex(a.gameCode);
       final idxB = _orderIndex(b.gameCode);
       if (idxA != idxB) return idxA.compareTo(idxB);
       return b.drawDate.compareTo(a.drawDate);
     });
-    return list;
+
+    // Deduplicate so each game (or 3D/2D draw time) displays only once on TodayScreen
+    final seenKeys = <String>{};
+    final deduped = <LottoDraw>[];
+    for (final d in raw) {
+      final code = d.gameCode.toUpperCase();
+      final key = (code == '3D' || code == '2D') ? '$code-${d.drawTimeLabel.toUpperCase()}' : code;
+      if (seenKeys.add(key)) {
+        deduped.add(d);
+      }
+    }
+    return deduped;
   }
 
   List<String> get gameOrder => List.unmodifiable(_gameOrder);

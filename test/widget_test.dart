@@ -49,9 +49,23 @@ void main() {
 
     final res = PrizeMatcher.evaluate(ticket, draws);
     expect(res.isWinner, isTrue);
+    expect(res.betStatus, BetStatus.won);
     expect(res.matchCount, 3);
     expect(res.matchedNumbers, [5, 19, 42]);
     expect(res.claimLocation, 'Lotto Outlet');
+
+    final missedTicket = SavedTicket(
+      id: 't2',
+      title: 'Missed Set',
+      gameName: 'Grand Lotto 6/55',
+      gameCode: '6/55',
+      category: DrawCategory.jackpot,
+      numbers: const [1, 2, 3, 4, 6, 7],
+      createdAt: DateTime(2026, 12, 8),
+    );
+    final missedRes = PrizeMatcher.evaluate(missedTicket, draws);
+    expect(missedRes.isWinner, isFalse);
+    expect(missedRes.betStatus, BetStatus.missed);
   });
 
   test('PredictorEngine generates 3 distinct balanced sets and hot/cold insights', () {

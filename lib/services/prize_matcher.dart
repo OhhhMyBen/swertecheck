@@ -17,6 +17,7 @@ class PrizeMatcher {
         statusText: 'Auto-checked • Waiting for next ${ticket.gameCode} draw',
         statusTextTagalog: 'Sinuri • Naghihintay ng susunod na ${ticket.gameCode} draw',
         isWinner: false,
+        betStatus: BetStatus.waiting,
       );
     }
 
@@ -52,6 +53,7 @@ class PrizeMatcher {
           statusText: '$count Numbers Matched! ($prizeStr) • Claim at $claim',
           statusTextTagalog: 'Tumama ng $count Numero! ($prizeStr) • Kunin sa $claimTl',
           isWinner: true,
+          betStatus: BetStatus.won,
         );
       }
 
@@ -63,12 +65,13 @@ class PrizeMatcher {
         prizeFormatted: '₱0',
         claimLocation: '',
         statusText: count == 0
-            ? 'Checked ${bestDraw.drawTimeLabel} • No match today'
-            : 'Checked ${bestDraw.drawTimeLabel} • $count match (need 3+)',
+            ? 'Missed • Checked ${bestDraw.drawTimeLabel}'
+            : 'Missed • $count matched (need 3+)',
         statusTextTagalog: count == 0
-            ? 'Sinuri ${bestDraw.drawTimeLabel} • Walang tama ngayon'
-            : 'Sinuri ${bestDraw.drawTimeLabel} • $count tama (kailangan 3+)',
+            ? 'Hindi Tumama • Sinuri ${bestDraw.drawTimeLabel}'
+            : 'Hindi Tumama • $count lang ang tama (kailangan 3+)',
         isWinner: false,
+        betStatus: BetStatus.missed,
       );
     } else {
       // Digit games (3D, 2D, 4D, 6D)
@@ -92,10 +95,11 @@ class PrizeMatcher {
               estimatedPrize: prize,
               prizeFormatted: prizeStr,
               claimLocation: claim,
-              statusText: 'Exact Match! ($prizeStr) • Claim at $claim',
-              statusTextTagalog: 'Eksaktong Tama! ($prizeStr) • Kunin sa $claim',
-              isWinner: true,
-            );
+            statusText: 'Exact Match! ($prizeStr) • Claim at $claim',
+            statusTextTagalog: 'Eksaktong Tama! ($prizeStr) • Kunin sa $claim',
+            isWinner: true,
+            betStatus: BetStatus.won,
+          );
           }
         }
       }
@@ -107,9 +111,10 @@ class PrizeMatcher {
         estimatedPrize: 0,
         prizeFormatted: '₱0',
         claimLocation: '',
-        statusText: 'Checked 9PM Draw • No match today',
-        statusTextTagalog: 'Sinuri ang 9PM Draw • Walang tama ngayon',
+        statusText: 'Missed • Checked ${matchingDraws.first.drawTimeLabel}',
+        statusTextTagalog: 'Hindi Tumama • Sinuri ang ${matchingDraws.first.drawTimeLabel}',
         isWinner: false,
+        betStatus: BetStatus.missed,
       );
     }
   }

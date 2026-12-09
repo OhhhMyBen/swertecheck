@@ -4,6 +4,7 @@ import '../theme/swerte_theme.dart';
 enum LottoBallStyle {
   blue3D,
   emeraldMatched,
+  missed,
   subtle,
   subtleOutlined,
   primaryOutlined,
@@ -104,6 +105,14 @@ class LottoBall extends StatelessWidget {
           color: palette.emeraldDeep,
         );
         textColor = palette.onPrimary;
+        break;
+      case LottoBallStyle.missed:
+        decoration = BoxDecoration(
+          shape: BoxShape.circle,
+          color: const Color(0xFFFEE2E2),
+          border: Border.all(color: const Color(0xFFDC2626), width: 1.5),
+        );
+        textColor = const Color(0xFF991B1B);
         break;
       case LottoBallStyle.subtle:
         decoration = BoxDecoration(

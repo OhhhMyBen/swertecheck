@@ -1,5 +1,7 @@
 enum DrawCategory { jackpot, daily }
 
+enum BetStatus { waiting, won, missed }
+
 class LottoDraw {
   final String id;
   final String gameName;
@@ -130,6 +132,7 @@ class TicketMatchResult {
   final String statusText;
   final String statusTextTagalog;
   final bool isWinner;
+  final BetStatus betStatus;
 
   const TicketMatchResult({
     required this.ticket,
@@ -141,6 +144,7 @@ class TicketMatchResult {
     required this.statusText,
     required this.statusTextTagalog,
     required this.isWinner,
+    required this.betStatus,
   });
 }
 

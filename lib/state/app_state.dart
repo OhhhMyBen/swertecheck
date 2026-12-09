@@ -1,0 +1,407 @@
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../models/lotto_models.dart';
+import '../services/database_service.dart';
+import '../services/notification_service.dart';
+import '../services/pcso_service.dart';
+import '../services/predictor_engine.dart';
+import '../services/prize_matcher.dart';
+import '../services/tts_service.dart';
+import '../theme/swerte_theme.dart';
+
+class SwerteAppState extends ChangeNotifier {
+  final DatabaseService _db;
+  final PcsoService _pcso;
+  final TtsService _tts;
+  final NotificationService _notifications;
+
+  SwerteAppState({
+    DatabaseService? db,
+    PcsoService? pcso,
+    TtsService? tts,
+    NotificationService? notifications,
+  })  : _db = db ?? DatabaseService(),
+        _pcso = pcso ?? PcsoService(),
+        _tts = tts ?? TtsService(),
+        _notifications = notifications ?? NotificationService();
+
+  int _currentTabIndex = 0;
+  double _uiScale = 1.15; // 1.00 (100%) to 1.50 (150%)
+  SwerteColorMode _colorMode = SwerteColorMode.daylightCrisp;
+  String _language = 'en'; // 'en' or 'tl'
+  bool _notifyOnNewResults = true;
+
+  String _todayFilter = 'all'; // 'all', 'jackpot', 'daily'
+  String _pastGameFilter = 'all';
+  DateTime _pastStartDate = DateTime(2026, 12, 1);
+  DateTime _pastEndDate = DateTime(2026, 12, 8);
+  String _predictorGame = '6/55';
+  String _lastUpdatedLabel = 'Tue, Dec 8, 2026 • Updated 9:10 PM';
+  bool _isFetchingToday = false;
+  bool _isSearchingPast = false;
+  String? _fetchStatusMessage;
+
+  List<LottoDraw> _todaysDraws = [];
+  List<SavedTicket> _savedTickets = [];
+  List<LottoDraw> _pastDraws = [];
+  List<LuckyPickSet> _luckySets = [];
+  HotColdInsights _hotCold = const HotColdInsights(hotNumbers: [19, 27, 38], coldNumbers: [4, 46, 53]);
+  bool _initialized = false;
+
+  int get currentTabIndex => _currentTabIndex;
+  double get uiScale => _uiScale;
+  SwerteColorMode get colorMode => _colorMode;
+  SwertePalette get palette => SwertePalette.of(_colorMode);
+  String get language => _language;
+  bool get isTagalog => _language == 'tl';
+  bool get notifyOnNewResults => _notifyOnNewResults;
+  String get todayFilter => _todayFilter;
+  String get pastGameFilter => _pastGameFilter;
+  DateTime get pastStartDate => _pastStartDate;
+  DateTime get pastEndDate => _pastEndDate;
+  String get predictorGame => _predictorGame;
+  String get lastUpdatedLabel => _lastUpdatedLabel;
+  bool get isFetchingToday => _isFetchingToday;
+  bool get isSearchingPast => _isSearchingPast;
+  String? get fetchStatusMessage => _fetchStatusMessage;
+  bool get initialized => _initialized;
+
+  double get textScaleFactor => _uiScale;
+
+  int get uiScalePercent => (_uiScale * 100).round();
+
+  int get textScaleStepIndex {
+    if (_uiScale <= 1.07) return 0; // Normal (100%)
+    if (_uiScale <= 1.25) return 1; // Large (115%)
+    if (_uiScale <= 1.42) return 2; // Extra Large (135%)
+    return 3; // Max (150%)
+  }
+
+  String get textScaleBadgeLabel {
+    final pct = uiScalePercent;
+    return switch (textScaleStepIndex) {
+      0 => 'Normal ($pct%)',
+      1 => 'Large ($pct%)',
+      2 => 'Extra Large ($pct%)',
+      _ => 'Max ($pct%)',
+    };
+  }
+
+  String get pastDateRangeLabel {
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    final s = '${months[_pastStartDate.month - 1]} ${_pastStartDate.day}';
+    final e = '${months[_pastEndDate.month - 1]} ${_pastEndDate.day}, ${_pastEndDate.year}';
+    return '$s to $e';
+  }
+
+  List<LottoDraw> get filteredTodaysDraws {
+    if (_todayFilter == 'all') return _todaysDraws;
+    if (_todayFilter == 'jackpot') {
+      return _todaysDraws.where((d) => d.category == DrawCategory.jackpot).toList();
+    }
+    return _todaysDraws.where((d) => d.category == DrawCategory.daily).toList();
+  }
+
+  List<SavedTicket> get savedTickets => List.unmodifiable(_savedTickets);
+
+  List<TicketMatchResult> get ticketMatches {
+    return _savedTickets.map((t) => PrizeMatcher.evaluate(t, _todaysDraws)).toList();
+  }
+
+  TicketMatchResult? get topWinningMatch {
+    final winners = ticketMatches.where((m) => m.isWinner).toList();
+    if (winners.isEmpty) return null;
+    winners.sort((a, b) => b.estimatedPrize.compareTo(a.estimatedPrize));
+    return winners.first;
+  }
+
+  List<LottoDraw> get filteredPastDraws => List.unmodifiable(_pastDraws);
+
+  List<LuckyPickSet> get luckySets => List.unmodifiable(_luckySets);
+
+  HotColdInsights get hotCold => _hotCold;
+
+  Future<void> initialize({bool fetchRemoteOnStart = true}) async {
+    if (_initialized) return;
+    await _loadPrefs();
+    await _reloadFromDb();
+    await _recomputePredictor();
+    _initialized = true;
+    notifyListeners();
+
+    if (fetchRemoteOnStart) {
+      await refreshTodaysResults(silent: true);
+    }
+    if (_notifyOnNewResults) {
+      await _notifications.scheduleDailyDrawAlerts(enabled: true, isTagalog: isTagalog);
+    }
+  }
+
+  Future<void> _loadPrefs() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      _uiScale = (prefs.getDouble('ui_scale') ?? 1.15).clamp(1.0, 1.5);
+      final modeIdx = prefs.getInt('color_mode') ?? 0;
+      if (modeIdx >= 0 && modeIdx < SwerteColorMode.values.length) {
+        _colorMode = SwerteColorMode.values[modeIdx];
+      }
+      _language = prefs.getString('language') ?? 'en';
+      _notifyOnNewResults = prefs.getBool('notify_results') ?? true;
+      _lastUpdatedLabel = prefs.getString('last_updated') ?? _lastUpdatedLabel;
+    } catch (_) {
+      // Fallback to defaults if SharedPreferences isn't available
+    }
+  }
+
+  Future<void> _savePrefs() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setDouble('ui_scale', _uiScale);
+      await prefs.setInt('color_mode', _colorMode.index);
+      await prefs.setString('language', _language);
+      await prefs.setBool('notify_results', _notifyOnNewResults);
+      await prefs.setString('last_updated', _lastUpdatedLabel);
+    } catch (_) {}
+  }
+
+  Future<void> _reloadFromDb() async {
+    _todaysDraws = await _db.getTodaysDraws();
+    _savedTickets = await _db.getSavedTickets();
+    _pastDraws = await _db.queryPastDraws(
+      gameCode: _pastGameFilter,
+      startDate: _pastStartDate,
+      endDate: _pastEndDate,
+    );
+  }
+
+  Future<void> _recomputePredictor() async {
+    final history = await _db.getDrawsForGame(_predictorGame);
+    _hotCold = PredictorEngine.computeHotCold(history, _predictorGame);
+    _luckySets = PredictorEngine.generateLuckySets(history, _predictorGame);
+  }
+
+  void setTabIndex(int index) {
+    if (_currentTabIndex == index) return;
+    _currentTabIndex = index;
+    notifyListeners();
+  }
+
+  Future<void> setUiScale(double scale) async {
+    _uiScale = scale.clamp(1.0, 1.5);
+    notifyListeners();
+    await _savePrefs();
+  }
+
+  Future<void> setTextScaleStep(int step) async {
+    final clamped = step.clamp(0, 3);
+    final value = switch (clamped) {
+      0 => 1.00,
+      1 => 1.15,
+      2 => 1.35,
+      _ => 1.50,
+    };
+    await setUiScale(value);
+  }
+
+  Future<void> setColorMode(SwerteColorMode mode) async {
+    if (_colorMode == mode) return;
+    _colorMode = mode;
+    notifyListeners();
+    await _savePrefs();
+  }
+
+  Future<void> setLanguage(String lang) async {
+    if (_language == lang) return;
+    _language = lang;
+    notifyListeners();
+    await _savePrefs();
+    if (_notifyOnNewResults) {
+      await _notifications.scheduleDailyDrawAlerts(enabled: true, isTagalog: isTagalog);
+    }
+  }
+
+  Future<void> toggleNotify() async {
+    _notifyOnNewResults = !_notifyOnNewResults;
+    notifyListeners();
+    await _savePrefs();
+    await _notifications.scheduleDailyDrawAlerts(
+      enabled: _notifyOnNewResults,
+      isTagalog: isTagalog,
+    );
+  }
+
+  void setTodayFilter(String filter) {
+    _todayFilter = filter;
+    notifyListeners();
+  }
+
+  Future<void> refreshTodaysResults({bool silent = false}) async {
+    _isFetchingToday = true;
+    _fetchStatusMessage = null;
+    notifyListeners();
+
+    final result = await _pcso.fetchTodaysResults();
+    if (result.fromNetwork && result.draws.isNotEmpty) {
+      await _db.upsertDraws(result.draws, clearTodayFlag: true);
+      _todaysDraws = await _db.getTodaysDraws();
+      _fetchStatusMessage = isTagalog
+          ? 'Nakuha ang pinakabagong resulta mula sa PCSO!'
+          : 'Updated from pcso.gov.ph!';
+    } else {
+      _todaysDraws = await _db.getTodaysDraws();
+      if (!silent) {
+        _fetchStatusMessage = result.errorMessage ??
+            (isTagalog
+                ? 'Ipinapakita ang naka-cache na resulta.'
+                : 'Showing latest cached PCSO results.');
+      }
+    }
+
+    _lastUpdatedLabel = _formatTimestamp(result.fetchedAt);
+    _isFetchingToday = false;
+    await _savePrefs();
+    notifyListeners();
+
+    final win = topWinningMatch;
+    if (win != null && _notifyOnNewResults && !silent) {
+      await _notifications.showMatchAlert(
+        title: isTagalog ? 'Nanalo ang Tiket Mo!' : 'Ticket Match Found!',
+        body: isTagalog ? win.statusTextTagalog : win.statusText,
+      );
+    }
+  }
+
+  Future<void> speakTodaysResults() async {
+    if (_todaysDraws.isEmpty) return;
+    final buf = StringBuffer();
+    if (isTagalog) {
+      buf.write('Narito ang mga panalong numero ngayon sa PCSO Lotto. ');
+      for (final d in filteredTodaysDraws) {
+        buf.write('${d.gameName}: ${d.numbers.join(", ")}. ');
+      }
+    } else {
+      buf.write("Here are today's PCSO Lotto winning numbers. ");
+      for (final d in filteredTodaysDraws) {
+        buf.write('${d.gameName}: ${d.numbers.join(", ")}. ');
+      }
+    }
+    await _tts.speak(buf.toString(), isTagalog: isTagalog);
+  }
+
+  Future<void> stopSpeaking() => _tts.stop();
+
+  Future<void> searchPastDraws({
+    required String gameCode,
+    required DateTime startDate,
+    required DateTime endDate,
+  }) async {
+    _pastGameFilter = gameCode;
+    _pastStartDate = startDate;
+    _pastEndDate = endDate;
+    _isSearchingPast = true;
+    notifyListeners();
+
+    final remote = await _pcso.searchDraws(
+      gameCode: gameCode,
+      startDate: startDate,
+      endDate: endDate,
+    );
+    if (remote.fromNetwork && remote.draws.isNotEmpty) {
+      await _db.upsertDraws(remote.draws);
+    }
+
+    _pastDraws = await _db.queryPastDraws(
+      gameCode: gameCode,
+      startDate: startDate,
+      endDate: endDate,
+    );
+    _isSearchingPast = false;
+    notifyListeners();
+  }
+
+  Future<void> setPredictorGame(String game) async {
+    if (_predictorGame == game) return;
+    _predictorGame = game;
+    await _recomputePredictor();
+    notifyListeners();
+  }
+
+  Future<void> generateLuckySets() async {
+    await _recomputePredictor();
+    notifyListeners();
+  }
+
+  Future<void> toggleSaveLuckySet(int index) async {
+    final current = _luckySets[index];
+    final nextSaved = !current.isSaved;
+    _luckySets[index] = current.copyWith(isSaved: nextSaved);
+
+    final ticketId = 'lucky-$_predictorGame-${current.label}';
+    if (nextSaved) {
+      final is3D = _predictorGame == '3D';
+      final ticket = SavedTicket(
+        id: ticketId,
+        title: 'Lucky Pick ${current.label} ($_predictorGame)',
+        gameName: is3D ? '3D Lotto (All Draws)' : 'Lotto $_predictorGame',
+        gameCode: _predictorGame,
+        category: is3D ? DrawCategory.daily : DrawCategory.jackpot,
+        numbers: current.numbers,
+        createdAt: DateTime.now(),
+      );
+      await _db.insertSavedTicket(ticket);
+    } else {
+      await _db.deleteSavedTicket(ticketId);
+    }
+
+    _savedTickets = await _db.getSavedTickets();
+    notifyListeners();
+  }
+
+  Future<void> addSavedTicket({
+    required String title,
+    required String gameCode,
+    required List<int> numbers,
+  }) async {
+    final isDaily = !gameCode.startsWith('6/');
+    final gameName = switch (gameCode) {
+      '6/58' => 'Ultra Lotto 6/58',
+      '6/55' => 'Grand Lotto 6/55',
+      '6/49' => 'Super Lotto 6/49',
+      '6/45' => 'Mega Lotto 6/45',
+      '6/42' => 'Lotto 6/42',
+      '6D' => '6D Lotto',
+      '4D' => '4D Lotto',
+      '2D' => '2D Lotto (All Draws)',
+      _ => '3D Lotto (All Draws)',
+    };
+    final ticket = SavedTicket(
+      id: 'custom-${DateTime.now().millisecondsSinceEpoch}',
+      title: title,
+      gameName: gameName,
+      gameCode: gameCode,
+      category: isDaily ? DrawCategory.daily : DrawCategory.jackpot,
+      numbers: numbers,
+      createdAt: DateTime.now(),
+    );
+    await _db.insertSavedTicket(ticket);
+    _savedTickets = await _db.getSavedTickets();
+    notifyListeners();
+  }
+
+  Future<void> deleteSavedTicket(String id) async {
+    await _db.deleteSavedTicket(id);
+    _savedTickets = await _db.getSavedTickets();
+    notifyListeners();
+  }
+
+  String _formatTimestamp(DateTime dt) {
+    const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    final wd = weekdays[dt.weekday - 1];
+    final mo = months[dt.month - 1];
+    final hour12 = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
+    final min = dt.minute.toString().padLeft(2, '0');
+    final ampm = dt.hour >= 12 ? 'PM' : 'AM';
+    return '$wd, $mo ${dt.day}, ${dt.year} • Updated $hour12:$min $ampm';
+  }
+}

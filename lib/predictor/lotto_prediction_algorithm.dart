@@ -168,8 +168,16 @@ class LottoPredictionAlgorithm {
     Random? random,
   }) {
     final rng = random ?? Random();
-    final is3D = gameCode.toUpperCase() == '3D';
-    final minNum = is3D ? 0 : 1;
+    final upper = gameCode.toUpperCase();
+    final isDigitGame = upper == '3D' || upper == '2D' || upper == '4D' || upper == '6D';
+    final digitCount = switch (upper) {
+      '6D' => 6,
+      '4D' => 4,
+      '3D' => 3,
+      '2D' => 2,
+      _ => 6,
+    };
+    final minNum = isDigitGame ? 0 : 1;
     final maxNum = maxNumberForGame(gameCode);
     final weights = computeNumberWeights(
       recentDraws: recentDraws,
@@ -191,8 +199,8 @@ class LottoPredictionAlgorithm {
     }
 
     List<int> buildBalancedSet() {
-      if (is3D) {
-        return List.generate(3, (_) => weightedPick({}));
+      if (isDigitGame) {
+        return List.generate(digitCount, (_) => weightedPick({}));
       }
 
       final minSum = (6 * (maxNum + 1) * minSumRatio).round();

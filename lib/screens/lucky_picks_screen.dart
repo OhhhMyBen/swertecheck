@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../state/app_state.dart';
+import '../theme/swerte_theme.dart';
 import '../widgets/swerte_widgets.dart';
 
 class LuckyPicksScreen extends StatelessWidget {
@@ -7,23 +8,24 @@ class LuckyPicksScreen extends StatelessWidget {
 
   const LuckyPicksScreen({super.key, required this.state});
 
-  static const _games = [
-    ('6/58', 'Ultra Lotto 6/58'),
-    ('6/55', 'Grand Lotto 6/55'),
-    ('6/49', 'Super Lotto 6/49'),
-    ('6/45', 'Mega Lotto 6/45'),
-    ('6/42', 'Lotto 6/42'),
-    ('6D', '6D Lotto'),
-    ('3D', '3D Lotto (Swertres)'),
-  ];
+  static String _gameTitle(String code) {
+    return switch (code) {
+      '6/58' => 'Ultra Lotto 6/58',
+      '6/55' => 'Grand Lotto 6/55',
+      '6/49' => 'Super Lotto 6/49',
+      '6/45' => 'Mega Lotto 6/45',
+      '6/42' => 'Lotto 6/42',
+      '6D' => '6D Lotto',
+      '3D' => '3D Lotto (Swertres)',
+      _ => code,
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
     final p = state.palette;
     final tl = state.isTagalog;
-    final is3D = state.predictorGame == '3D';
-    final sets = state.luckySets;
-    final hotCold = state.hotCold;
+    final games = state.orderedPredictorGames;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
@@ -40,8 +42,8 @@ class LuckyPicksScreen extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           tl
-              ? 'Mga mungkahing numero batay sa ${state.predictorSampleCount} kamakailang bola'
-              : 'Suggested sets based on ${state.predictorSampleCount} recent PCSO draws',
+              ? 'Mga mungkahing numero batay sa kamakailang bola ng PCSO'
+              : 'Predicted sets for every game based on recent PCSO draws',
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w600,
@@ -50,291 +52,35 @@ class LuckyPicksScreen extends StatelessWidget {
         ),
         const SizedBox(height: 16),
 
-        // Game Selection Card
-        SwerteCard(
-          palette: p,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                tl ? '1. Pumili ng Larong Lotto:' : '1. Pick a Lotto Game:',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: p.onSurface,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Column(
-                children: List.generate(_games.length, (i) {
-                  final (code, title) = _games[i];
-                  final active = state.predictorGame == code;
-                  return Padding(
-                    padding: EdgeInsets.only(bottom: i < _games.length - 1 ? 8 : 0),
-                    child: InkWell(
-                      onTap: () => state.setPredictorGame(code),
-                      borderRadius: BorderRadius.circular(12),
-                      child: Container(
-                        constraints: const BoxConstraints(minHeight: 52),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                        decoration: BoxDecoration(
-                          color: active ? p.primaryTint : p.surface,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: active ? p.primary : p.outline,
-                            width: active ? 2 : 1,
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                title,
-                                style: TextStyle(
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w700,
-                                  color: active ? p.primary : p.onSurface,
-                                ),
-                              ),
-                            ),
-                            Icon(
-                              active ? Icons.check_circle : Icons.radio_button_unchecked,
-                              color: active ? p.primary : p.onSurfaceMuted,
-                              size: 24,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  );
-                }),
-              ),
-              const SizedBox(height: 14),
-              FilledButton.icon(
-                onPressed: state.generateLuckySets,
-                icon: const Icon(Icons.auto_awesome, size: 22),
-                label: Text(tl ? '2. Magpakita ng 3 Swerte Set' : '2. Show 3 Lucky Sets'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: p.primary,
-                  foregroundColor: p.onPrimary,
-                  minimumSize: const Size(double.infinity, 56),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-                ),
-              ),
-            ],
+        // Top Generate New Sets button (refreshes all games at once)
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            onPressed: state.generateLuckySets,
+            icon: const Icon(Icons.auto_awesome, size: 22),
+            label: Text(tl ? 'Maglabas ng Bagong Swerte Picks' : 'Generate New Lucky Picks'),
+            style: FilledButton.styleFrom(
+              backgroundColor: p.primary,
+              foregroundColor: p.onPrimary,
+              minimumSize: const Size(double.infinity, 56),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            ),
           ),
         ),
         const SizedBox(height: 16),
 
-        // Suggested Lucky Sets Card
-        SwerteCard(
-          palette: p,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: List.generate(sets.length, (idx) {
-              final set = sets[idx];
-              final isLast = idx == sets.length - 1;
-              return Container(
-                padding: EdgeInsets.only(bottom: isLast ? 0 : 14),
-                margin: EdgeInsets.only(bottom: isLast ? 0 : 14),
-                decoration: isLast
-                    ? null
-                    : BoxDecoration(border: Border(bottom: BorderSide(color: p.outline))),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          set.label,
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                            color: p.primary,
-                          ),
-                        ),
-                        InkWell(
-                          onTap: () => state.toggleSaveLuckySet(idx),
-                          borderRadius: BorderRadius.circular(999),
-                          child: Container(
-                            constraints: const BoxConstraints(minHeight: 40),
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: set.isSaved ? p.emeraldTint : p.primaryTint,
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              set.isSaved
-                                  ? (tl ? 'Naka-save' : 'Saved')
-                                  : (tl ? '+ I-save' : '+ Save'),
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                                color: set.isSaved ? p.onEmeraldTint : p.onPrimaryTint,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    if (is3D)
-                      DigitTileRow(
-                        digits: set.numbers,
-                        palette: p,
-                        tileColor: p.surfaceCard,
-                        textColor: p.onSurface,
-                        scale: state.uiScale,
-                      )
-                    else
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: set.numbers
-                              .map(
-                                (n) => Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 3),
-                                  child: LottoBall(
-                                    number: n,
-                                    style: LottoBallStyle.primaryOutlined,
-                                    palette: p,
-                                    scale: state.uiScale,
-                                  ),
-                                ),
-                              )
-                              .toList(),
-                        ),
-                      ),
-                  ],
-                ),
-              );
-            }),
+        // Direct vertical list of all lotto games and their predicted sets
+        for (final gameCode in games) ...[
+          _GameLuckyPicksCard(
+            gameCode: gameCode,
+            title: _gameTitle(gameCode),
+            state: state,
+            palette: p,
+            isTagalog: tl,
           ),
-        ),
-        const SizedBox(height: 16),
-
-        // Hot & Cold Numbers Row
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: p.hotTint,
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: p.hotOrange, width: 1),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(Icons.local_fire_department, color: p.onHotTint, size: 20),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Text(
-                              tl ? 'Madalas (Hot)' : 'Often Drawn (Hot)',
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                                color: p.onHotTint,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: hotCold.hotNumbers
-                              .map(
-                                (n) => Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                                  child: LottoBall(
-                                    number: n,
-                                    style: LottoBallStyle.hot,
-                                    palette: p,
-                                    size: 42,
-                                    scale: state.uiScale,
-                                    padZero: !is3D,
-                                  ),
-                                ),
-                              )
-                              .toList(),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: p.coldTint,
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: p.coldSky, width: 1),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(Icons.schedule, color: p.onColdTint, size: 20),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Text(
-                              tl ? 'Matagal Na (Cold)' : 'Due Soon (Cold)',
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                                color: p.onColdTint,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: hotCold.coldNumbers
-                              .map(
-                                (n) => Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                                  child: LottoBall(
-                                    number: n,
-                                    style: LottoBallStyle.cold,
-                                    palette: p,
-                                    size: 42,
-                                    scale: state.uiScale,
-                                    padZero: !is3D,
-                                  ),
-                                ),
-                              )
-                              .toList(),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
+          const SizedBox(height: 16),
+        ],
 
         Text(
           tl
@@ -348,6 +94,198 @@ class LuckyPicksScreen extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _GameLuckyPicksCard extends StatelessWidget {
+  final String gameCode;
+  final String title;
+  final SwerteAppState state;
+  final SwertePalette palette;
+  final bool isTagalog;
+
+  const _GameLuckyPicksCard({
+    required this.gameCode,
+    required this.title,
+    required this.state,
+    required this.palette,
+    required this.isTagalog,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final sets = state.luckySetsFor(gameCode);
+    final hotCold = state.hotColdFor(gameCode);
+    final sampleCount = state.sampleCountFor(gameCode);
+    final isDigitGame = gameCode == '3D' || gameCode == '6D';
+
+    return SwerteCard(
+      palette: palette,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  color: palette.onSurface,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: palette.primaryTint,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  isTagalog ? '$sampleCount kamakailang bola' : '$sampleCount recent draws',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: palette.onPrimaryTint,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+
+          for (var idx = 0; idx < sets.length; idx++) ...[
+            Container(
+              padding: EdgeInsets.only(bottom: idx < sets.length - 1 ? 12 : 0),
+              margin: EdgeInsets.only(bottom: idx < sets.length - 1 ? 12 : 0),
+              decoration: idx < sets.length - 1
+                  ? BoxDecoration(border: Border(bottom: BorderSide(color: palette.outline)))
+                  : null,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        sets[idx].label,
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                          color: palette.primary,
+                        ),
+                      ),
+                      InkWell(
+                        onTap: () => state.toggleSaveLuckySetForGame(gameCode, idx),
+                        borderRadius: BorderRadius.circular(999),
+                        child: Container(
+                          constraints: const BoxConstraints(minHeight: 38),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: sets[idx].isSaved ? palette.emeraldTint : palette.primaryTint,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            sets[idx].isSaved
+                                ? (isTagalog ? 'Naka-save' : 'Saved')
+                                : (isTagalog ? '+ I-save' : '+ Save'),
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: sets[idx].isSaved ? palette.onEmeraldTint : palette.onPrimaryTint,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  if (isDigitGame)
+                    DigitTileRow(
+                      digits: sets[idx].numbers,
+                      palette: palette,
+                      tileColor: palette.surfaceCard,
+                      textColor: palette.onSurface,
+                      alignment: MainAxisAlignment.start,
+                      scale: state.uiScale,
+                    )
+                  else
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: sets[idx]
+                            .numbers
+                            .map(
+                              (n) => Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 3),
+                                child: LottoBall(
+                                  number: n,
+                                  style: LottoBallStyle.primaryOutlined,
+                                  palette: palette,
+                                  scale: state.uiScale,
+                                ),
+                              ),
+                            )
+                            .toList(),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+
+          if (hotCold.hotNumbers.isNotEmpty || hotCold.coldNumbers.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: palette.hotTint,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: palette.hotOrange),
+                    ),
+                    child: Text(
+                      'Hot: ${hotCold.hotNumbers.map((n) => isDigitGame ? '$n' : n.toString().padLeft(2, '0')).join(', ')}',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: palette.onHotTint,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: palette.coldTint,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: palette.coldSky),
+                    ),
+                    child: Text(
+                      'Cold: ${hotCold.coldNumbers.map((n) => isDigitGame ? '$n' : n.toString().padLeft(2, '0')).join(', ')}',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: palette.onColdTint,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

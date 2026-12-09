@@ -204,7 +204,7 @@ void main() {
     await tester.tap(find.text('Lucky Picks'));
     await tester.pumpAndSettle();
     expect(find.text('Lucky Picks Helper'), findsOneWidget);
-    expect(find.text('2. Show 3 Lucky Sets'), findsOneWidget);
+    expect(find.text('Generate New Lucky Picks'), findsOneWidget);
 
     // Tab 5: Display & switch to Tagalog
     await tester.tap(find.text('Display'));

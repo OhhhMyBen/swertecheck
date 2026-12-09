@@ -63,6 +63,9 @@ class SwerteAppState extends ChangeNotifier {
   List<LottoDraw> _pastDraws = [];
   List<LuckyPickSet> _luckySets = [];
   HotColdInsights _hotCold = const HotColdInsights(hotNumbers: [19, 27, 38], coldNumbers: [4, 46, 53]);
+  final Map<String, List<LuckyPickSet>> _allLuckySets = {};
+  final Map<String, HotColdInsights> _allHotCold = {};
+  final Map<String, int> _sampleCountsByGame = {};
   bool _initialized = false;
 
   int get currentTabIndex => _currentTabIndex;
@@ -156,6 +159,24 @@ class SwerteAppState extends ChangeNotifier {
 
   HotColdInsights get hotCold => _hotCold;
 
+  static const List<String> predictorGames = ['6/58', '6/55', '6/49', '6/45', '6/42', '6D', '3D'];
+
+  List<String> get orderedPredictorGames {
+    final list = _gameOrder.where((g) => predictorGames.contains(g)).toList();
+    for (final g in predictorGames) {
+      if (!list.contains(g)) list.add(g);
+    }
+    return list;
+  }
+
+  List<LuckyPickSet> luckySetsFor(String gameCode) =>
+      List.unmodifiable(_allLuckySets[gameCode] ?? const []);
+
+  HotColdInsights hotColdFor(String gameCode) =>
+      _allHotCold[gameCode] ?? const HotColdInsights(hotNumbers: [], coldNumbers: []);
+
+  int sampleCountFor(String gameCode) => _sampleCountsByGame[gameCode] ?? 0;
+
   Future<void> initialize({bool fetchRemoteOnStart = true}) async {
     if (_initialized) return;
     try {
@@ -235,9 +256,15 @@ class SwerteAppState extends ChangeNotifier {
         ),
       ];
     }
-    if (_luckySets.isEmpty) {
-      _luckySets = PredictorEngine.generateLuckySets(_todaysDraws, _predictorGame);
-      _hotCold = PredictorEngine.computeHotCold(_todaysDraws, _predictorGame);
+    if (_allLuckySets.isEmpty) {
+      for (final g in predictorGames) {
+        final subset = _todaysDraws.where((d) => d.gameCode == g).toList();
+        _sampleCountsByGame[g] = subset.length;
+        _allHotCold[g] = PredictorEngine.computeHotCold(subset, g);
+        _allLuckySets[g] = PredictorEngine.generateLuckySets(subset, g);
+      }
+      _luckySets = _allLuckySets[_predictorGame] ?? const [];
+      _hotCold = _allHotCold[_predictorGame] ?? _hotCold;
     }
   }
 
@@ -289,15 +316,21 @@ class SwerteAppState extends ChangeNotifier {
   }
 
   Future<void> _recomputePredictor() async {
-    var history = await _db.getDrawsForGame(_predictorGame);
-    if (history.isEmpty) {
-      history = _todaysDraws
-          .where((d) => d.gameCode.toLowerCase() == _predictorGame.toLowerCase())
-          .toList();
+    for (final game in predictorGames) {
+      var history = await _db.getDrawsForGame(game);
+      if (history.isEmpty) {
+        history = _todaysDraws
+            .where((d) => d.gameCode.toLowerCase() == game.toLowerCase())
+            .toList();
+      }
+      _sampleCountsByGame[game] = history.length;
+      _allHotCold[game] = PredictorEngine.computeHotCold(history, game);
+      _allLuckySets[game] = PredictorEngine.generateLuckySets(history, game);
     }
-    _predictorSampleCount = history.length;
-    _hotCold = PredictorEngine.computeHotCold(history, _predictorGame);
-    _luckySets = PredictorEngine.generateLuckySets(history, _predictorGame);
+
+    _predictorSampleCount = _sampleCountsByGame[_predictorGame] ?? 0;
+    _hotCold = _allHotCold[_predictorGame] ?? _hotCold;
+    _luckySets = _allLuckySets[_predictorGame] ?? _luckySets;
   }
 
   void setTabIndex(int index) {
@@ -583,20 +616,34 @@ class SwerteAppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> toggleSaveLuckySet(int index) async {
-    final current = _luckySets[index];
+  Future<void> toggleSaveLuckySetForGame(String gameCode, int index) async {
+    final sets = _allLuckySets[gameCode];
+    if (sets == null || index < 0 || index >= sets.length) return;
+    final current = sets[index];
     final nextSaved = !current.isSaved;
-    _luckySets[index] = current.copyWith(isSaved: nextSaved);
+    sets[index] = current.copyWith(isSaved: nextSaved);
+    if (gameCode == _predictorGame) {
+      _luckySets = List<LuckyPickSet>.from(sets);
+    }
 
-    final ticketId = 'lucky-$_predictorGame-${current.label}';
+    final ticketId = 'lucky-$gameCode-${current.label}';
     if (nextSaved) {
-      final is3D = _predictorGame == '3D';
+      final isDigit = gameCode == '3D' || gameCode == '6D';
+      final gameName = switch (gameCode) {
+        '6/58' => 'Ultra Lotto 6/58',
+        '6/55' => 'Grand Lotto 6/55',
+        '6/49' => 'Super Lotto 6/49',
+        '6/45' => 'Mega Lotto 6/45',
+        '6/42' => 'Lotto 6/42',
+        '6D' => '6D Lotto',
+        _ => '3D Lotto (All Draws)',
+      };
       final ticket = SavedTicket(
         id: ticketId,
-        title: 'Lucky Pick ${current.label} ($_predictorGame)',
-        gameName: is3D ? '3D Lotto (All Draws)' : 'Lotto $_predictorGame',
-        gameCode: _predictorGame,
-        category: is3D ? DrawCategory.daily : DrawCategory.jackpot,
+        title: 'Lucky Pick ${current.label} ($gameCode)',
+        gameName: gameName,
+        gameCode: gameCode,
+        category: isDigit ? DrawCategory.daily : DrawCategory.jackpot,
         numbers: current.numbers,
         createdAt: DateTime.now(),
       );
@@ -608,6 +655,9 @@ class SwerteAppState extends ChangeNotifier {
     _savedTickets = await _db.getSavedTickets();
     notifyListeners();
   }
+
+  Future<void> toggleSaveLuckySet(int index) =>
+      toggleSaveLuckySetForGame(_predictorGame, index);
 
   Future<void> addSavedTicket({
     required String title,

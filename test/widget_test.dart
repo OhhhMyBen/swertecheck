@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:swertecheck/main.dart';
 import 'package:swertecheck/models/lotto_models.dart';
 import 'package:swertecheck/screens/display_comfort_screen.dart';
@@ -114,7 +115,8 @@ void main() {
   });
 
   testWidgets('SwerteCheck renders all 5 tabs and switches language to Tagalog', (tester) async {
-    final db = DatabaseService(inMemory: true);
+    sqfliteFfiInit();
+    final db = DatabaseService(inMemory: true, factory: databaseFactoryFfi);
     final state = SwerteAppState(db: db);
     await tester.runAsync(() => state.initialize(fetchRemoteOnStart: false));
 

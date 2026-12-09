@@ -1,14 +1,13 @@
-import 'dart:io';
-import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:sqflite/sqflite.dart';
 import '../models/lotto_models.dart';
 
 class DatabaseService {
   Database? _db;
   final bool inMemory;
+  final DatabaseFactory? factory;
 
-  DatabaseService({this.inMemory = false});
+  DatabaseService({this.inMemory = false, this.factory});
 
   Future<Database> get database async {
     if (_db != null) return _db!;
@@ -17,19 +16,16 @@ class DatabaseService {
   }
 
   Future<Database> _initDb() async {
-    if (!kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
-      sqfliteFfiInit();
-      databaseFactory = databaseFactoryFfi;
-    }
-
+    final activeFactory = factory ?? databaseFactory;
     final dbPath = inMemory
         ? inMemoryDatabasePath
-        : p.join(await getDatabasesPath(), 'swertecheck.db');
+        : p.join(await activeFactory.getDatabasesPath(), 'swertecheck.db');
 
-    return openDatabase(
+    return activeFactory.openDatabase(
       dbPath,
-      version: 1,
-      onCreate: (db, version) async {
+      options: OpenDatabaseOptions(
+        version: 1,
+        onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE saved_tickets (
             id TEXT PRIMARY KEY,
@@ -61,7 +57,8 @@ class DatabaseService {
         ''');
 
         await _seedInitialData(db);
-      },
+        },
+      ),
     );
   }
 

@@ -62,27 +62,18 @@ class PcsoService {
     required DateTime endDate,
     bool markAsToday = false,
   }) async {
-    final direct = await _tryDirectPcso(
-      gameCode: gameCode,
-      startDate: startDate,
-      endDate: endDate,
-      markAsToday: markAsToday,
-    );
-    if (direct.fromNetwork && direct.draws.isNotEmpty) {
-      return direct;
-    }
-
     return _fetchFromPhilNews(
       startDate: startDate,
       endDate: endDate,
       gameCode: gameCode,
       markLatestAsToday: markAsToday,
+      perPage: 20,
     );
   }
 
-  /// Fetches full historical draw results for 6/58, 6/55, 6/49, 6/45, 6/42, and 6D Lotto.
+  /// Fetches historical draw results for 6/58, 6/55, 6/49, 6/45, 6/42, and 6D Lotto in parallel.
   Future<PcsoFetchResult> fetchAllGamesHistory({
-    int maxPagesPerGame = 3,
+    int maxPagesPerGame = 2,
     void Function(String gameCode, int totalFetched)? onProgress,
   }) async {
     final fetchedAt = DateTime.now();
@@ -98,21 +89,22 @@ class PcsoService {
     final allDraws = <String, LottoDraw>{};
     var anySuccess = false;
 
-    for (final (gameCode, searchQuery) in targets) {
+    await Future.wait(targets.map((target) async {
+      final (gameCode, searchQuery) = target;
       for (var page = 1; page <= maxPagesPerGame; page++) {
         try {
           final uri = Uri.parse(philNewsApiBase).replace(
             queryParameters: {
               'categories': philNewsPcsoCategoryId.toString(),
               'search': searchQuery,
-              'per_page': '100',
+              'per_page': '25',
               'page': page.toString(),
               '_fields': 'date,title,content',
             },
           );
           final resp = await _client
               .get(uri, headers: {'Accept': 'application/json', 'User-Agent': _headers['User-Agent']!})
-              .timeout(const Duration(seconds: 15));
+              .timeout(const Duration(seconds: 10));
 
           if (resp.statusCode != 200) break;
 
@@ -135,12 +127,12 @@ class PcsoService {
 
           onProgress?.call(gameCode, allDraws.length);
 
-          if (list.length < 100) break;
+          if (list.length < 25) break;
         } catch (_) {
           break;
         }
       }
-    }
+    }));
 
     final sorted = allDraws.values.toList()..sort((a, b) => b.drawDate.compareTo(a.drawDate));
     return PcsoFetchResult(

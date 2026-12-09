@@ -439,26 +439,45 @@ class SwerteAppState extends ChangeNotifier {
     _pastGameFilter = gameCode;
     _pastStartDate = startDate;
     _pastEndDate = endDate;
+
+    // 1. Show cached SQLite results immediately
+    try {
+      _pastDraws = await _db.queryPastDraws(
+        gameCode: gameCode,
+        startDate: startDate,
+        endDate: endDate,
+      );
+    } catch (_) {}
+
     _isSearchingPast = true;
     notifyListeners();
 
-    final remote = await _pcso.searchDraws(
-      gameCode: gameCode,
-      startDate: startDate,
-      endDate: endDate,
-    );
-    if (remote.fromNetwork && remote.draws.isNotEmpty) {
-      await _db.upsertDraws(remote.draws);
+    // 2. Refresh from network in background and update list
+    try {
+      final remote = await _pcso.searchDraws(
+        gameCode: gameCode,
+        startDate: startDate,
+        endDate: endDate,
+      );
+      if (remote.fromNetwork && remote.draws.isNotEmpty) {
+        try {
+          await _db.upsertDraws(remote.draws);
+          _pastDraws = await _db.queryPastDraws(
+            gameCode: gameCode,
+            startDate: startDate,
+            endDate: endDate,
+          );
+          _cachedDrawCount = await _db.getDrawCount();
+        } catch (_) {
+          _pastDraws = remote.draws;
+        }
+      }
+    } catch (e) {
+      debugPrint('searchPastDraws network error: $e');
+    } finally {
+      _isSearchingPast = false;
+      notifyListeners();
     }
-
-    _pastDraws = await _db.queryPastDraws(
-      gameCode: gameCode,
-      startDate: startDate,
-      endDate: endDate,
-    );
-    _cachedDrawCount = await _db.getDrawCount();
-    _isSearchingPast = false;
-    notifyListeners();
   }
 
   Future<void> syncAllGamesHistory({int pagesPerGame = 3}) async {

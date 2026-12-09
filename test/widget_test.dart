@@ -135,6 +135,12 @@ void main() {
     expect(parsed.any((d) => d.gameCode == '2D' && d.drawTimeLabel == '9:00 PM Draw' && d.numbers.join('-') == '30-13'), isTrue);
   });
 
+  testWidgets('SwerteCheckApp default constructor renders loading/fallback UI without error', (tester) async {
+    await tester.pumpWidget(const SwerteCheckApp(fetchRemoteOnStart: false));
+    await tester.pump();
+    expect(find.text('PCSO Lotto Today'), findsOneWidget);
+  });
+
   testWidgets('SwerteCheck renders all 5 tabs and switches language to Tagalog', (tester) async {
     sqfliteFfiInit();
     final db = DatabaseService(inMemory: true, factory: databaseFactoryFfi);

@@ -42,6 +42,7 @@ class SwerteAppState extends ChangeNotifier {
   bool _isSyncingHistory = false;
   String? _historySyncStatus;
   int _cachedDrawCount = 0;
+  int _predictorSampleCount = 0;
   String? _fetchStatusMessage;
 
   static const List<String> defaultGameOrder = [
@@ -82,6 +83,7 @@ class SwerteAppState extends ChangeNotifier {
   bool get isSyncingHistory => _isSyncingHistory;
   String? get historySyncStatus => _historySyncStatus;
   int get cachedDrawCount => _cachedDrawCount;
+  int get predictorSampleCount => _predictorSampleCount;
   String? get fetchStatusMessage => _fetchStatusMessage;
   bool get initialized => _initialized;
 
@@ -287,7 +289,13 @@ class SwerteAppState extends ChangeNotifier {
   }
 
   Future<void> _recomputePredictor() async {
-    final history = await _db.getDrawsForGame(_predictorGame);
+    var history = await _db.getDrawsForGame(_predictorGame);
+    if (history.isEmpty) {
+      history = _todaysDraws
+          .where((d) => d.gameCode.toLowerCase() == _predictorGame.toLowerCase())
+          .toList();
+    }
+    _predictorSampleCount = history.length;
     _hotCold = PredictorEngine.computeHotCold(history, _predictorGame);
     _luckySets = PredictorEngine.generateLuckySets(history, _predictorGame);
   }
@@ -396,6 +404,9 @@ class SwerteAppState extends ChangeNotifier {
       debugPrint('refreshTodaysResults error: $e');
     } finally {
       _isFetchingToday = false;
+      try {
+        await _recomputePredictor();
+      } catch (_) {}
       await _savePrefs();
       notifyListeners();
     }
@@ -534,9 +545,40 @@ class SwerteAppState extends ChangeNotifier {
     _predictorGame = game;
     await _recomputePredictor();
     notifyListeners();
+
+    if (_predictorSampleCount < 3) {
+      try {
+        final now = DateTime.now();
+        final remote = await _pcso.searchDraws(
+          gameCode: game,
+          startDate: now.subtract(const Duration(days: 30)),
+          endDate: now,
+        );
+        if (remote.fromNetwork && remote.draws.isNotEmpty) {
+          await _db.upsertDraws(remote.draws);
+          _cachedDrawCount = await _db.getDrawCount();
+          await _recomputePredictor();
+          notifyListeners();
+        }
+      } catch (_) {}
+    }
   }
 
   Future<void> generateLuckySets() async {
+    if (_predictorSampleCount < 3) {
+      try {
+        final now = DateTime.now();
+        final remote = await _pcso.searchDraws(
+          gameCode: _predictorGame,
+          startDate: now.subtract(const Duration(days: 30)),
+          endDate: now,
+        );
+        if (remote.fromNetwork && remote.draws.isNotEmpty) {
+          await _db.upsertDraws(remote.draws);
+          _cachedDrawCount = await _db.getDrawCount();
+        }
+      } catch (_) {}
+    }
     await _recomputePredictor();
     notifyListeners();
   }

@@ -32,8 +32,8 @@ class LuckyPicksScreen extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           tl
-              ? 'Mga mungkahing numero batay sa nakaraang bola'
-              : 'Suggested sets based on past PCSO draws',
+              ? 'Mga mungkahing numero batay sa ${state.predictorSampleCount} kamakailang bola'
+              : 'Suggested sets based on ${state.predictorSampleCount} recent PCSO draws',
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w600,

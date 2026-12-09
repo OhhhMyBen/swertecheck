@@ -114,6 +114,27 @@ void main() {
     expect(parsed[1].numbers, [4, 9, 2]);
   });
 
+  test('PcsoService parses live PhilNews PCSO results HTML accurately', () {
+    const samplePhilNewsHtml = '''
+      <p>6/58 LOTTO RESULT Dec 08, 2026 (Tue) Winning Number 03-23-47-42-45-13 Jackpot Prize ₱678,166,091.70</p>
+      <p>6/49 LOTTO RESULT Dec 08, 2026 (Tue) Winning Number 44-01-27-06-31-20 Jackpot Prize ₱175,413,328.89</p>
+      <p>6-Digit Lotto Result Dec 08, 2026 (Tue) Winning Number 7-8-8-5-0-0 Jackpot Prize ₱1,033,583.96</p>
+      <p>Swertres Lotto Result Yesterday ( Tuesday , December 8, 2026 ) Draw Winning Numbers 2:00 PM 9-9-5 5:00 PM 6-4-5 9:00 PM 5-1-9</p>
+      <p>EZ2 Result Dec 08, 2026 (Tue) 2:00 PM 19-26 5:00 PM 05-29 9:00 PM 30-13</p>
+    ''';
+
+    final service = PcsoService();
+    final parsed = service.parsePhilNewsHtml(
+      samplePhilNewsHtml,
+      fallbackDate: DateTime(2026, 12, 9),
+    );
+    expect(parsed.any((d) => d.gameCode == '6/58' && d.numbers.join('-') == '3-23-47-42-45-13'), isTrue);
+    expect(parsed.any((d) => d.gameCode == '6/49' && d.numbers.join('-') == '44-1-27-6-31-20'), isTrue);
+    expect(parsed.any((d) => d.gameCode == '6D' && d.numbers.join('-') == '7-8-8-5-0-0'), isTrue);
+    expect(parsed.any((d) => d.gameCode == '3D' && d.drawTimeLabel == '9:00 PM Draw' && d.numbers.join('-') == '5-1-9'), isTrue);
+    expect(parsed.any((d) => d.gameCode == '2D' && d.drawTimeLabel == '9:00 PM Draw' && d.numbers.join('-') == '30-13'), isTrue);
+  });
+
   testWidgets('SwerteCheck renders all 5 tabs and switches language to Tagalog', (tester) async {
     sqfliteFfiInit();
     final db = DatabaseService(inMemory: true, factory: databaseFactoryFfi);

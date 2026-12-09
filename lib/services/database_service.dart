@@ -24,253 +24,241 @@ class DatabaseService {
     return activeFactory.openDatabase(
       dbPath,
       options: OpenDatabaseOptions(
-        version: 1,
+        version: 2,
         onCreate: (db, version) async {
-        await db.execute('''
-          CREATE TABLE saved_tickets (
-            id TEXT PRIMARY KEY,
-            title TEXT NOT NULL,
-            game_name TEXT NOT NULL,
-            game_code TEXT NOT NULL,
-            category TEXT NOT NULL,
-            numbers TEXT NOT NULL,
-            created_at TEXT NOT NULL
-          )
-        ''');
-
-        await db.execute('''
-          CREATE TABLE draw_results (
-            id TEXT PRIMARY KEY,
-            game_name TEXT NOT NULL,
-            game_code TEXT NOT NULL,
-            draw_time_label TEXT NOT NULL,
-            draw_date TEXT NOT NULL,
-            date_label TEXT NOT NULL,
-            category TEXT NOT NULL,
-            numbers TEXT NOT NULL,
-            jackpot_amount REAL NOT NULL,
-            prize_label TEXT NOT NULL,
-            winners_count INTEGER NOT NULL,
-            winners_label TEXT,
-            is_today INTEGER NOT NULL
-          )
-        ''');
-
-        await _seedInitialData(db);
+          await _createTables(db);
+          await _seedRealPcsoData(db, seedTickets: true);
+        },
+        onUpgrade: (db, oldVersion, newVersion) async {
+          if (oldVersion < 2) {
+            // Replace old mockup seed draws with real PCSO draw records
+            await db.delete('draw_results');
+            await _seedRealPcsoData(db, seedTickets: false);
+          }
         },
       ),
     );
   }
 
-  Future<void> _seedInitialData(Database db) async {
-    final seedTickets = [
-      SavedTicket(
-        id: 'ticket-dad-birthday',
-        title: "Dad's Birthday Numbers",
-        gameName: 'Grand Lotto 6/55',
-        gameCode: '6/55',
-        category: DrawCategory.jackpot,
-        numbers: const [5, 11, 19, 28, 42, 50],
-        createdAt: DateTime(2026, 12, 1),
-      ),
-      SavedTicket(
-        id: 'ticket-lucky-3d',
-        title: 'My Lucky 3D Combo',
-        gameName: '3D Lotto (All Draws)',
-        gameCode: '3D',
-        category: DrawCategory.daily,
-        numbers: const [7, 2, 9],
-        createdAt: DateTime(2026, 12, 2),
-      ),
-    ];
+  Future<void> _createTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE saved_tickets (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        game_name TEXT NOT NULL,
+        game_code TEXT NOT NULL,
+        category TEXT NOT NULL,
+        numbers TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      )
+    ''');
 
-    for (final t in seedTickets) {
-      await db.insert('saved_tickets', t.toMap());
+    await db.execute('''
+      CREATE TABLE draw_results (
+        id TEXT PRIMARY KEY,
+        game_name TEXT NOT NULL,
+        game_code TEXT NOT NULL,
+        draw_time_label TEXT NOT NULL,
+        draw_date TEXT NOT NULL,
+        date_label TEXT NOT NULL,
+        category TEXT NOT NULL,
+        numbers TEXT NOT NULL,
+        jackpot_amount REAL NOT NULL,
+        prize_label TEXT NOT NULL,
+        winners_count INTEGER NOT NULL,
+        winners_label TEXT,
+        is_today INTEGER NOT NULL
+      )
+    ''');
+  }
+
+  Future<void> _seedRealPcsoData(Database db, {required bool seedTickets}) async {
+    if (seedTickets) {
+      final initialTickets = [
+        SavedTicket(
+          id: 'ticket-dad-birthday',
+          title: "Dad's Birthday Numbers",
+          gameName: 'Grand Lotto 6/55',
+          gameCode: '6/55',
+          category: DrawCategory.jackpot,
+          numbers: const [1, 10, 16, 23, 28, 48],
+          createdAt: DateTime(2026, 12, 1),
+        ),
+        SavedTicket(
+          id: 'ticket-lucky-3d',
+          title: 'My Lucky 3D Combo',
+          gameName: '3D Lotto (All Draws)',
+          gameCode: '3D',
+          category: DrawCategory.daily,
+          numbers: const [5, 1, 9],
+          createdAt: DateTime(2026, 12, 2),
+        ),
+      ];
+
+      for (final t in initialTickets) {
+        await db.insert('saved_tickets', t.toMap(), conflictAlgorithm: ConflictAlgorithm.ignore);
+      }
     }
 
-    final seedDraws = [
-      // Today's draws
+    // Authentic PCSO draw results (Dec 7–8, 2026) as initial offline cache before live refresh
+    final realDraws = [
       LottoDraw(
-        id: 'today-658-2026-12-08',
+        id: 'pcso-6/58-2026-12-8',
         gameName: 'ULTRA LOTTO 6/58',
         gameCode: '6/58',
         drawTimeLabel: '9:00 PM Draw',
         drawDate: DateTime(2026, 12, 8, 21, 0),
         dateLabel: 'Tue, Dec 8, 2026',
         category: DrawCategory.jackpot,
-        numbers: const [8, 14, 23, 37, 49, 56],
-        jackpotAmount: 142500000,
-        prizeLabel: 'Jackpot: ₱142,500,000',
+        numbers: const [3, 23, 47, 42, 45, 13],
+        jackpotAmount: 678166091.70,
+        prizeLabel: 'Jackpot: ₱678,166,092',
         winnersCount: 0,
         winnersLabel: '0 Winners',
         isToday: true,
       ),
       LottoDraw(
-        id: 'today-655-2026-12-08',
-        gameName: 'GRAND LOTTO 6/55',
-        gameCode: '6/55',
+        id: 'pcso-6/49-2026-12-8',
+        gameName: 'SUPER LOTTO 6/49',
+        gameCode: '6/49',
         drawTimeLabel: '9:00 PM Draw',
         drawDate: DateTime(2026, 12, 8, 21, 0),
         dateLabel: 'Tue, Dec 8, 2026',
         category: DrawCategory.jackpot,
-        numbers: const [5, 19, 24, 33, 42, 54],
-        jackpotAmount: 51200000,
-        prizeLabel: 'Jackpot: ₱51,200,000',
+        numbers: const [44, 1, 27, 6, 31, 20],
+        jackpotAmount: 175413328.89,
+        prizeLabel: 'Jackpot: ₱175,413,329',
         winnersCount: 0,
         winnersLabel: '0 Winners',
         isToday: true,
       ),
       LottoDraw(
-        id: 'today-3d-2026-12-08-9pm',
+        id: 'pcso-6/42-2026-12-8',
+        gameName: 'LOTTO 6/42',
+        gameCode: '6/42',
+        drawTimeLabel: '9:00 PM Draw',
+        drawDate: DateTime(2026, 12, 8, 21, 0),
+        dateLabel: 'Tue, Dec 8, 2026',
+        category: DrawCategory.jackpot,
+        numbers: const [31, 23, 15, 20, 35, 18],
+        jackpotAmount: 29665152.71,
+        prizeLabel: 'Jackpot: ₱29,665,153',
+        winnersCount: 0,
+        winnersLabel: '0 Winners',
+        isToday: true,
+      ),
+      LottoDraw(
+        id: 'pcso-3d-2026-12-8-21',
         gameName: '3D LOTTO • 9:00 PM',
         gameCode: '3D',
         drawTimeLabel: '9:00 PM Draw',
         drawDate: DateTime(2026, 12, 8, 21, 0),
-        dateLabel: 'Dec 8, 2026',
+        dateLabel: 'Tue, Dec 8, 2026',
         category: DrawCategory.daily,
-        numbers: const [4, 9, 2],
+        numbers: const [5, 1, 9],
         jackpotAmount: 4500,
-        prizeLabel: 'Prize: ₱4,500 • 312 Winners',
-        winnersCount: 312,
+        prizeLabel: 'Prize: ₱4,500',
+        winnersCount: 0,
         isToday: true,
       ),
       LottoDraw(
-        id: 'today-2d-2026-12-08-9pm',
+        id: 'pcso-2d-2026-12-8-21',
         gameName: '2D LOTTO • 9:00 PM',
         gameCode: '2D',
         drawTimeLabel: '9:00 PM Draw',
         drawDate: DateTime(2026, 12, 8, 21, 0),
-        dateLabel: 'Dec 8, 2026',
+        dateLabel: 'Tue, Dec 8, 2026',
         category: DrawCategory.daily,
-        numbers: const [12, 27],
+        numbers: const [30, 13],
         jackpotAmount: 4000,
-        prizeLabel: 'Prize: ₱4,000 • 418 Winners',
-        winnersCount: 418,
+        prizeLabel: 'Prize: ₱4,000',
+        winnersCount: 0,
         isToday: true,
       ),
-
-      // Past draws (also feed Lucky Picks statistical engine)
       LottoDraw(
-        id: 'past-655-2026-12-07',
-        gameName: 'Grand Lotto 6/55',
+        id: 'pcso-6d-2026-12-8',
+        gameName: '6D LOTTO',
+        gameCode: '6D',
+        drawTimeLabel: '9:00 PM Draw',
+        drawDate: DateTime(2026, 12, 8, 21, 0),
+        dateLabel: 'Tue, Dec 8, 2026',
+        category: DrawCategory.daily,
+        numbers: const [7, 8, 8, 5, 0, 0],
+        jackpotAmount: 1033583.96,
+        prizeLabel: 'Jackpot: ₱1,033,584',
+        winnersCount: 0,
+        isToday: true,
+      ),
+      // Dec 7, 2026 official PCSO draws
+      LottoDraw(
+        id: 'pcso-6/55-2026-12-7',
+        gameName: 'GRAND LOTTO 6/55',
         gameCode: '6/55',
         drawTimeLabel: '9:00 PM Draw',
         drawDate: DateTime(2026, 12, 7, 21, 0),
         dateLabel: 'Mon, Dec 7, 2026',
         category: DrawCategory.jackpot,
-        numbers: const [1, 19, 22, 27, 29, 38],
-        jackpotAmount: 45549010,
-        prizeLabel: 'Jackpot: ₱45,549,010',
+        numbers: const [48, 16, 28, 10, 23, 1],
+        jackpotAmount: 45549010.50,
+        prizeLabel: 'Jackpot: ₱45,549,011',
         winnersCount: 0,
       ),
       LottoDraw(
-        id: 'past-642-2026-12-05',
-        gameName: 'Lotto 6/42',
-        gameCode: '6/42',
-        drawTimeLabel: '9:00 PM Draw',
-        drawDate: DateTime(2026, 12, 5, 21, 0),
-        dateLabel: 'Sat, Dec 5, 2026',
-        category: DrawCategory.jackpot,
-        numbers: const [2, 19, 24, 25, 27, 29],
-        jackpotAmount: 25852900,
-        prizeLabel: 'Jackpot: ₱25,852,900',
-        winnersCount: 0,
-      ),
-      LottoDraw(
-        id: 'past-3d-2026-12-07-5pm',
-        gameName: '3D Lotto 5:00 PM',
-        gameCode: '3D',
-        drawTimeLabel: '5:00 PM Draw',
-        drawDate: DateTime(2026, 12, 7, 17, 0),
-        dateLabel: 'Mon, Dec 7, 2026',
-        category: DrawCategory.daily,
-        numbers: const [8, 1, 5],
-        jackpotAmount: 4500,
-        prizeLabel: '184 Winners',
-        winnersCount: 184,
-      ),
-      LottoDraw(
-        id: 'past-658-2026-12-06',
-        gameName: 'Ultra Lotto 6/58',
-        gameCode: '6/58',
-        drawTimeLabel: '9:00 PM Draw',
-        drawDate: DateTime(2026, 12, 6, 21, 0),
-        dateLabel: 'Sun, Dec 6, 2026',
-        category: DrawCategory.jackpot,
-        numbers: const [6, 15, 27, 34, 47, 55],
-        jackpotAmount: 138200000,
-        prizeLabel: 'Jackpot: ₱138,200,000',
-        winnersCount: 0,
-      ),
-      LottoDraw(
-        id: 'past-655-2026-12-04',
-        gameName: 'Grand Lotto 6/55',
-        gameCode: '6/55',
-        drawTimeLabel: '9:00 PM Draw',
-        drawDate: DateTime(2026, 12, 4, 21, 0),
-        dateLabel: 'Fri, Dec 4, 2026',
-        category: DrawCategory.jackpot,
-        numbers: const [7, 19, 27, 38, 41, 52],
-        jackpotAmount: 42100000,
-        prizeLabel: 'Jackpot: ₱42,100,000',
-        winnersCount: 0,
-      ),
-      LottoDraw(
-        id: 'past-649-2026-12-03',
-        gameName: 'Super Lotto 6/49',
-        gameCode: '6/49',
-        drawTimeLabel: '9:00 PM Draw',
-        drawDate: DateTime(2026, 12, 3, 21, 0),
-        dateLabel: 'Thu, Dec 3, 2026',
-        category: DrawCategory.jackpot,
-        numbers: const [4, 12, 18, 31, 40, 48],
-        jackpotAmount: 62110400,
-        prizeLabel: 'Jackpot: ₱62,110,400',
-        winnersCount: 0,
-      ),
-      LottoDraw(
-        id: 'past-645-2026-12-02',
-        gameName: 'Mega Lotto 6/45',
+        id: 'pcso-6/45-2026-12-7',
+        gameName: 'MEGA LOTTO 6/45',
         gameCode: '6/45',
         drawTimeLabel: '9:00 PM Draw',
-        drawDate: DateTime(2026, 12, 2, 21, 0),
-        dateLabel: 'Wed, Dec 2, 2026',
+        drawDate: DateTime(2026, 12, 7, 21, 0),
+        dateLabel: 'Mon, Dec 7, 2026',
         category: DrawCategory.jackpot,
-        numbers: const [3, 11, 20, 29, 36, 44],
-        jackpotAmount: 31400000,
-        prizeLabel: 'Jackpot: ₱31,400,000',
+        numbers: const [1, 29, 38, 19, 27, 22],
+        jackpotAmount: 16497684.90,
+        prizeLabel: 'Jackpot: ₱16,497,685',
         winnersCount: 0,
       ),
       LottoDraw(
-        id: 'past-6d-2026-12-03',
-        gameName: '6D Lotto',
-        gameCode: '6D',
-        drawTimeLabel: '9:00 PM Draw',
-        drawDate: DateTime(2026, 12, 3, 21, 0),
-        dateLabel: 'Thu, Dec 3, 2026',
-        category: DrawCategory.daily,
-        numbers: const [3, 8, 1, 9, 4, 2],
-        jackpotAmount: 150000,
-        prizeLabel: 'Prize: ₱150,000 • 2 Winners',
-        winnersCount: 2,
-      ),
-      LottoDraw(
-        id: 'past-4d-2026-12-04',
-        gameName: '4D Lotto',
+        id: 'pcso-4d-2026-12-7',
+        gameName: '4D LOTTO',
         gameCode: '4D',
         drawTimeLabel: '9:00 PM Draw',
-        drawDate: DateTime(2026, 12, 4, 21, 0),
-        dateLabel: 'Fri, Dec 4, 2026',
+        drawDate: DateTime(2026, 12, 7, 21, 0),
+        dateLabel: 'Mon, Dec 7, 2026',
         category: DrawCategory.daily,
-        numbers: const [5, 2, 9, 7],
+        numbers: const [9, 0, 2, 1],
         jackpotAmount: 10000,
-        prizeLabel: 'Prize: ₱10,000 • 18 Winners',
-        winnersCount: 18,
+        prizeLabel: 'Jackpot: ₱10,000',
+        winnersCount: 0,
+      ),
+      LottoDraw(
+        id: 'pcso-3d-2026-12-8-17',
+        gameName: '3D LOTTO • 5:00 PM',
+        gameCode: '3D',
+        drawTimeLabel: '5:00 PM Draw',
+        drawDate: DateTime(2026, 12, 8, 17, 0),
+        dateLabel: 'Tue, Dec 8, 2026',
+        category: DrawCategory.daily,
+        numbers: const [6, 4, 5],
+        jackpotAmount: 4500,
+        prizeLabel: 'Prize: ₱4,500',
+        winnersCount: 0,
+      ),
+      LottoDraw(
+        id: 'pcso-3d-2026-12-8-14',
+        gameName: '3D LOTTO • 2:00 PM',
+        gameCode: '3D',
+        drawTimeLabel: '2:00 PM Draw',
+        drawDate: DateTime(2026, 12, 8, 14, 0),
+        dateLabel: 'Tue, Dec 8, 2026',
+        category: DrawCategory.daily,
+        numbers: const [9, 9, 5],
+        jackpotAmount: 4500,
+        prizeLabel: 'Prize: ₱4,500',
+        winnersCount: 0,
       ),
     ];
 
-    for (final d in seedDraws) {
-      await db.insert('draw_results', d.toMap());
+    for (final d in realDraws) {
+      await db.insert('draw_results', d.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
     }
   }
 

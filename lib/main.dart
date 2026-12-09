@@ -103,17 +103,11 @@ class SwerteShell extends StatelessWidget {
           ),
         ),
       ),
-      bottomNavigationBar: Center(
-        heightFactor: 1.0,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 430),
-          child: SwerteBottomNav(
-            currentIndex: state.currentTabIndex,
-            onTap: state.setTabIndex,
-            palette: palette,
-            isTagalog: state.isTagalog,
-          ),
-        ),
+      bottomNavigationBar: SwerteBottomNav(
+        currentIndex: state.currentTabIndex,
+        onTap: state.setTabIndex,
+        palette: palette,
+        isTagalog: state.isTagalog,
       ),
     );
   }

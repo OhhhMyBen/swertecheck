@@ -266,54 +266,71 @@ class SwerteBottomNav extends StatelessWidget {
     ];
 
     return Container(
+      width: double.infinity,
       decoration: BoxDecoration(
         color: palette.surfaceCard,
         border: Border(top: BorderSide(color: palette.outline, width: 1)),
       ),
       child: SafeArea(
         top: false,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-          child: Row(
-            children: List.generate(items.length, (idx) {
-              final (icon, activeIcon, label) = items[idx];
-              final active = idx == currentIndex;
-              return Expanded(
-                child: InkWell(
-                  onTap: () => onTap(idx),
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
-                    decoration: BoxDecoration(
-                      color: active ? palette.primaryTint : Colors.transparent,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          active ? activeIcon : icon,
-                          size: 24,
-                          color: active ? palette.primary : palette.onSurfaceSecondary,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: active ? palette.primary : palette.onSurfaceSecondary,
+        child: Center(
+          heightFactor: 1.0,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: MediaQuery.of(context).textScaler.clamp(
+                  minScaleFactor: 1.0,
+                  maxScaleFactor: 1.15,
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                child: Row(
+                  children: List.generate(items.length, (idx) {
+                    final (icon, activeIcon, label) = items[idx];
+                    final active = idx == currentIndex;
+                    return Expanded(
+                      child: InkWell(
+                        onTap: () => onTap(idx),
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                          decoration: BoxDecoration(
+                            color: active ? palette.primaryTint : Colors.transparent,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                active ? activeIcon : icon,
+                                size: 24,
+                                color: active ? palette.primary : palette.onSurfaceSecondary,
+                              ),
+                              const SizedBox(height: 4),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  label,
+                                  maxLines: 1,
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: active ? palette.primary : palette.onSurfaceSecondary,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      ],
-                    ),
-                  ),
+                      ),
+                    );
+                  }),
                 ),
-              );
-            }),
+              ),
+            ),
           ),
         ),
       ),

@@ -21,10 +21,10 @@ class MyNumbersScreen extends StatelessWidget {
     );
   }
 
-  void _confirmDelete(BuildContext context, SavedTicket ticket) {
+  Future<bool> _showDeleteConfirmDialog(BuildContext context, SavedTicket ticket) async {
     final p = state.palette;
     final tl = state.isTagalog;
-    showDialog<void>(
+    final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: p.surfaceCard,
@@ -41,15 +41,12 @@ class MyNumbersScreen extends StatelessWidget {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
+            onPressed: () => Navigator.of(ctx).pop(false),
             style: TextButton.styleFrom(minimumSize: const Size(88, 48)),
             child: Text(tl ? 'Huwag' : 'Cancel', style: const TextStyle(fontSize: 16)),
           ),
           FilledButton(
-            onPressed: () {
-              state.deleteSavedTicket(ticket.id);
-              Navigator.of(ctx).pop();
-            },
+            onPressed: () => Navigator.of(ctx).pop(true),
             style: FilledButton.styleFrom(
               backgroundColor: const Color(0xFFDC2626),
               foregroundColor: Colors.white,
@@ -60,6 +57,14 @@ class MyNumbersScreen extends StatelessWidget {
         ],
       ),
     );
+    return confirmed ?? false;
+  }
+
+  Future<void> _confirmDelete(BuildContext context, SavedTicket ticket) async {
+    final confirmed = await _showDeleteConfirmDialog(context, ticket);
+    if (confirmed) {
+      await state.deleteSavedTicket(ticket.id);
+    }
   }
 
   @override
@@ -126,12 +131,41 @@ class MyNumbersScreen extends StatelessWidget {
           )
         else
           for (final match in matches) ...[
-            _SavedTicketCard(
-              match: match,
-              palette: p,
-              isTagalog: tl,
-              ballScale: state.uiScale,
-              onDelete: () => _confirmDelete(context, match.ticket),
+            Dismissible(
+              key: ValueKey('saved-${match.ticket.id}'),
+              direction: DismissDirection.endToStart,
+              confirmDismiss: (_) => _showDeleteConfirmDialog(context, match.ticket),
+              onDismissed: (_) => state.deleteSavedTicket(match.ticket.id),
+              background: Container(
+                alignment: Alignment.centerRight,
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFDC2626),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.delete_outline, color: Colors.white, size: 26),
+                    const SizedBox(width: 8),
+                    Text(
+                      tl ? 'Burahin' : 'Delete',
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              child: _SavedTicketCard(
+                match: match,
+                palette: p,
+                isTagalog: tl,
+                ballScale: state.uiScale,
+                onDelete: () => _confirmDelete(context, match.ticket),
+              ),
             ),
             const SizedBox(height: 16),
           ],

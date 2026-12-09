@@ -7,7 +7,15 @@ class LuckyPicksScreen extends StatelessWidget {
 
   const LuckyPicksScreen({super.key, required this.state});
 
-  static const _games = ['6/58', '6/55', '6/49', '6/45', '6/42', '3D'];
+  static const _games = [
+    ('6/58', 'Ultra Lotto 6/58'),
+    ('6/55', 'Grand Lotto 6/55'),
+    ('6/49', 'Super Lotto 6/49'),
+    ('6/45', 'Mega Lotto 6/45'),
+    ('6/42', 'Lotto 6/42'),
+    ('6D', '6D Lotto'),
+    ('3D', '3D Lotto (Swertres)'),
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -57,36 +65,49 @@ class LuckyPicksScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 12),
-              GridView.count(
-                crossAxisCount: 3,
-                mainAxisSpacing: 8,
-                crossAxisSpacing: 8,
-                childAspectRatio: 2.15,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                children: _games.map((g) {
-                  final active = state.predictorGame == g;
-                  return InkWell(
-                    onTap: () => state.setPredictorGame(g),
-                    borderRadius: BorderRadius.circular(999),
-                    child: Container(
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: active ? p.primary : p.surfaceCard,
-                        borderRadius: BorderRadius.circular(999),
-                        border: active ? null : Border.all(color: p.outline, width: 1),
-                      ),
-                      child: Text(
-                        g,
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: active ? p.onPrimary : p.onSurface,
+              Column(
+                children: List.generate(_games.length, (i) {
+                  final (code, title) = _games[i];
+                  final active = state.predictorGame == code;
+                  return Padding(
+                    padding: EdgeInsets.only(bottom: i < _games.length - 1 ? 8 : 0),
+                    child: InkWell(
+                      onTap: () => state.setPredictorGame(code),
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 52),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: active ? p.primaryTint : p.surface,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: active ? p.primary : p.outline,
+                            width: active ? 2 : 1,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                title,
+                                style: TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w700,
+                                  color: active ? p.primary : p.onSurface,
+                                ),
+                              ),
+                            ),
+                            Icon(
+                              active ? Icons.check_circle : Icons.radio_button_unchecked,
+                              color: active ? p.primary : p.onSurfaceMuted,
+                              size: 24,
+                            ),
+                          ],
                         ),
                       ),
                     ),
                   );
-                }).toList(),
+                }),
               ),
               const SizedBox(height: 14),
               FilledButton.icon(

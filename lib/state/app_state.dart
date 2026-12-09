@@ -33,12 +33,15 @@ class SwerteAppState extends ChangeNotifier {
 
   String _todayFilter = 'all'; // 'all', 'jackpot', 'daily'
   String _pastGameFilter = 'all';
-  DateTime _pastStartDate = DateTime(2026, 12, 1);
-  DateTime _pastEndDate = DateTime(2026, 12, 8);
+  DateTime _pastStartDate = DateTime(2026, 11, 1);
+  DateTime _pastEndDate = DateTime(2026, 12, 9);
   String _predictorGame = '6/55';
   String _lastUpdatedLabel = 'Tue, Dec 8, 2026 • Updated 9:10 PM';
   bool _isFetchingToday = false;
   bool _isSearchingPast = false;
+  bool _isSyncingHistory = false;
+  String? _historySyncStatus;
+  int _cachedDrawCount = 0;
   String? _fetchStatusMessage;
 
   List<LottoDraw> _todaysDraws = [];
@@ -63,6 +66,9 @@ class SwerteAppState extends ChangeNotifier {
   String get lastUpdatedLabel => _lastUpdatedLabel;
   bool get isFetchingToday => _isFetchingToday;
   bool get isSearchingPast => _isSearchingPast;
+  bool get isSyncingHistory => _isSyncingHistory;
+  String? get historySyncStatus => _historySyncStatus;
+  int get cachedDrawCount => _cachedDrawCount;
   String? get fetchStatusMessage => _fetchStatusMessage;
   bool get initialized => _initialized;
 
@@ -131,6 +137,10 @@ class SwerteAppState extends ChangeNotifier {
 
     if (fetchRemoteOnStart) {
       await refreshTodaysResults(silent: true);
+      if (_cachedDrawCount < 30) {
+        // Sync full history for 6/58, 6/55, 6/49, 6/45, 6/42, 6D in background
+        syncAllGamesHistory(pagesPerGame: 2);
+      }
     }
     if (_notifyOnNewResults) {
       await _notifications.scheduleDailyDrawAlerts(enabled: true, isTagalog: isTagalog);
@@ -172,6 +182,7 @@ class SwerteAppState extends ChangeNotifier {
       startDate: _pastStartDate,
       endDate: _pastEndDate,
     );
+    _cachedDrawCount = await _db.getDrawCount();
   }
 
   Future<void> _recomputePredictor() async {
@@ -315,7 +326,42 @@ class SwerteAppState extends ChangeNotifier {
       startDate: startDate,
       endDate: endDate,
     );
+    _cachedDrawCount = await _db.getDrawCount();
     _isSearchingPast = false;
+    notifyListeners();
+  }
+
+  Future<void> syncAllGamesHistory({int pagesPerGame = 3}) async {
+    if (_isSyncingHistory) return;
+    _isSyncingHistory = true;
+    _historySyncStatus = isTagalog
+        ? 'Kinukuha ang buong kasaysayan ng 6/58–6D...'
+        : 'Syncing full history (6/58, 6/55, 6/49, 6/45, 6/42, 6D)...';
+    notifyListeners();
+
+    final result = await _pcso.fetchAllGamesHistory(
+      maxPagesPerGame: pagesPerGame,
+      onProgress: (game, total) {
+        _historySyncStatus = isTagalog
+            ? 'Kinukuha ang $game ($total na resulta)...'
+            : 'Syncing $game ($total draws fetched)...';
+        notifyListeners();
+      },
+    );
+
+    if (result.fromNetwork && result.draws.isNotEmpty) {
+      await _db.upsertDraws(result.draws);
+      await _reloadFromDb();
+      await _recomputePredictor();
+      _historySyncStatus = isTagalog
+          ? 'Na-save ang $_cachedDrawCount na opisyal na resulta!'
+          : 'Synced! $_cachedDrawCount official draws cached offline.';
+    } else {
+      _historySyncStatus = result.errorMessage ??
+          (isTagalog ? 'Hindi maabot ang server.' : 'Could not reach history feed.');
+    }
+
+    _isSyncingHistory = false;
     notifyListeners();
   }
 

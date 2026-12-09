@@ -350,6 +350,12 @@ class DatabaseService {
     return rows.map(LottoDraw.fromMap).toList();
   }
 
+  Future<int> getDrawCount() async {
+    final db = await database;
+    final res = await db.rawQuery('SELECT COUNT(*) AS cnt FROM draw_results');
+    return (res.first['cnt'] as int?) ?? 0;
+  }
+
   Future<void> close() async {
     await _db?.close();
     _db = null;

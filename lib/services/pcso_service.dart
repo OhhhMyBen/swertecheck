@@ -20,6 +20,8 @@ class PcsoFetchResult {
 class PcsoService {
   static const String endpointUrl = 'https://www.pcso.gov.ph/SearchLottoResult.aspx';
   static const String philNewsApiBase = 'https://philnews.ph/wp-json/wp/v2/posts';
+  static const int philNewsPcsoCategoryId = 89143;
+
   final http.Client _client;
 
   PcsoService({http.Client? client}) : _client = client ?? http.Client();
@@ -77,6 +79,77 @@ class PcsoService {
     );
   }
 
+  /// Fetches full historical draw results for 6/58, 6/55, 6/49, 6/45, 6/42, and 6D Lotto.
+  Future<PcsoFetchResult> fetchAllGamesHistory({
+    int maxPagesPerGame = 3,
+    void Function(String gameCode, int totalFetched)? onProgress,
+  }) async {
+    final fetchedAt = DateTime.now();
+    const targets = [
+      ('6/58', '6/58 LOTTO RESULT'),
+      ('6/55', '6/55 LOTTO RESULT'),
+      ('6/49', '6/49 LOTTO RESULT'),
+      ('6/45', '6/45 LOTTO RESULT'),
+      ('6/42', '6/42 LOTTO RESULT'),
+      ('6D', '6D LOTTO RESULT'),
+    ];
+
+    final allDraws = <String, LottoDraw>{};
+    var anySuccess = false;
+
+    for (final (gameCode, searchQuery) in targets) {
+      for (var page = 1; page <= maxPagesPerGame; page++) {
+        try {
+          final uri = Uri.parse(philNewsApiBase).replace(
+            queryParameters: {
+              'categories': philNewsPcsoCategoryId.toString(),
+              'search': searchQuery,
+              'per_page': '100',
+              'page': page.toString(),
+              '_fields': 'date,title,content',
+            },
+          );
+          final resp = await _client
+              .get(uri, headers: {'Accept': 'application/json', 'User-Agent': _headers['User-Agent']!})
+              .timeout(const Duration(seconds: 15));
+
+          if (resp.statusCode != 200) break;
+
+          final list = jsonDecode(resp.body) as List<dynamic>;
+          if (list.isEmpty) break;
+          anySuccess = true;
+
+          for (final item in list) {
+            final map = item as Map<String, dynamic>;
+            final contentHtml =
+                (map['content'] as Map<String, dynamic>?)?['rendered'] as String? ?? '';
+            final postDateStr = map['date'] as String? ?? '';
+            final fallbackDate = DateTime.tryParse(postDateStr) ?? fetchedAt;
+
+            final parsed = parsePhilNewsHtml(contentHtml, fallbackDate: fallbackDate);
+            for (final d in parsed) {
+              allDraws.putIfAbsent(d.id, () => d);
+            }
+          }
+
+          onProgress?.call(gameCode, allDraws.length);
+
+          if (list.length < 100) break;
+        } catch (_) {
+          break;
+        }
+      }
+    }
+
+    final sorted = allDraws.values.toList()..sort((a, b) => b.drawDate.compareTo(a.drawDate));
+    return PcsoFetchResult(
+      draws: sorted,
+      fromNetwork: anySuccess && sorted.isNotEmpty,
+      fetchedAt: fetchedAt,
+      errorMessage: anySuccess ? null : 'Unable to reach PCSO history feed.',
+    );
+  }
+
   Future<PcsoFetchResult> _tryDirectPcso({
     required String gameCode,
     required DateTime startDate,
@@ -87,7 +160,7 @@ class PcsoService {
     try {
       final getResp = await _client
           .get(Uri.parse(endpointUrl), headers: _headers)
-          .timeout(const Duration(seconds: 6));
+          .timeout(const Duration(seconds: 5));
 
       if (getResp.statusCode != 200) {
         return PcsoFetchResult(draws: const [], fromNetwork: false, fetchedAt: fetchedAt);
@@ -158,12 +231,28 @@ class PcsoService {
   }) async {
     final fetchedAt = DateTime.now();
     try {
-      final uri = Uri.parse(
-        '$philNewsApiBase?search=LOTTO+RESULT+Today&per_page=10&_fields=date,title,content',
-      );
+      final afterIso = DateTime(startDate.year, startDate.month, startDate.day).toIso8601String();
+      final beforeIso =
+          DateTime(endDate.year, endDate.month, endDate.day, 23, 59, 59).toIso8601String();
+
+      final queryParams = <String, String>{
+        'categories': philNewsPcsoCategoryId.toString(),
+        'per_page': '100',
+        '_fields': 'date,title,content',
+      };
+
+      if (gameCode.toLowerCase() != 'all') {
+        queryParams['search'] = '$gameCode LOTTO RESULT';
+      }
+      if (!markLatestAsToday) {
+        queryParams['after'] = afterIso;
+        queryParams['before'] = beforeIso;
+      }
+
+      final uri = Uri.parse(philNewsApiBase).replace(queryParameters: queryParams);
       final resp = await _client
           .get(uri, headers: {'Accept': 'application/json', 'User-Agent': _headers['User-Agent']!})
-          .timeout(const Duration(seconds: 12));
+          .timeout(const Duration(seconds: 15));
 
       if (resp.statusCode != 200) {
         return PcsoFetchResult(
@@ -192,7 +281,6 @@ class PcsoService {
         }
       }
 
-      // Filter by date range and gameCode if requested
       final filtered = allParsed.where((d) {
         final day = DateTime(d.drawDate.year, d.drawDate.month, d.drawDate.day);
         final startDay = DateTime(startDate.year, startDate.month, startDate.day);
@@ -257,12 +345,9 @@ class PcsoService {
     final rawText = (doc.body?.text ?? htmlContent).replaceAll(RegExp(r'\s+'), ' ').trim();
     final draws = <LottoDraw>[];
 
-    // 1. Parse 6-ball & 6D/4D patterns:
-    // e.g. "6/58 LOTTO RESULT Dec 08, 2026 (Tue) Winning Number 03-23-47-42-45-13 Jackpot Prize ₱678,166,091.70"
-    // or   "6/55 Grand Lotto Winning Numbers December 07, 2026 (Monday) 48-16-28-10-23-01"
-    // or   "6-Digit Lotto Result Dec 08, 2026 (Tue) Winning Number 7-8-8-5-0-0 Jackpot Prize ₱1,033,583.96"
+    // 1. Parse 6-ball & 6D/4D patterns (handles both main and "Previous" blocks)
     final pattern6Ball = RegExp(
-      r'(6/58|6/55|6/49|6/45|6/42|6-Digit|6D|4-Digit|4D)\s+(?:Ultra\s+|Grand\s+|Super\s+|Mega\s+)?(?:LOTTO\s+RESULT|Lotto\s+Result|Lotto\s+Winning\s+Numbers|Winning\s+Numbers).*?((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4}).*?(?:Winning\s+Number[s]?\s*)?(\d{1,2}(?:-\d{1,2}){3,5})(?:\s+Jackpot\s+Prize\s+₱([\d,]+\.\d{2}))?',
+      r'(6/58|6/55|6/49|6/45|6/42|6-Digit|6\s*Digit|6D|4-Digit|4\s*Digit|4D)\s+(?:Ultra\s+|Grand\s+|Super\s+|Mega\s+)?(?:LOTTO\s+RESULT|Lotto\s+Result|Lotto\s+Winning\s+Numbers|Winning\s+Numbers).*?((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4}).*?(?:Winning\s+Number[s]?\s*)?(\d{1,2}(?:-\d{1,2}){3,5})(?:\s+Jackpot\s+Prize\s+₱([\d,]+\.\d{2}))?',
       caseSensitive: false,
     );
 
@@ -275,9 +360,9 @@ class PcsoService {
       final nums = comboStr.split('-').map((s) => int.tryParse(s)).whereType<int>().toList();
       if (nums.isEmpty) continue;
 
-      final gameCode = rawGame.contains('6-DIGIT') || rawGame == '6D'
+      final gameCode = rawGame.contains('6') && rawGame.contains('DIGIT') || rawGame == '6D'
           ? '6D'
-          : rawGame.contains('4-DIGIT') || rawGame == '4D'
+          : rawGame.contains('4') && rawGame.contains('DIGIT') || rawGame == '4D'
               ? '4D'
               : rawGame;
       final parsedDate = _parseTextDate(dateStr) ?? fallbackDate;
@@ -317,8 +402,7 @@ class PcsoService {
       );
     }
 
-    // 2. Parse Swertres (3D) & EZ2 (2D) draws:
-    // e.g. "Swertres Lotto Result Yesterday ( Tuesday , December 8, 2026 ) Draw Winning Numbers 2:00 PM 9-9-5 5:00 PM 6-4-5 9:00 PM 5-1-9"
+    // 2. Parse Swertres (3D) & EZ2 (2D) draws
     _parseDailyDigitSection(
       rawText: rawText,
       sectionRegex: RegExp(

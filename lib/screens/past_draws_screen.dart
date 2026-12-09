@@ -180,6 +180,46 @@ class _PastDrawsScreenState extends State<PastDrawsScreen> {
                   textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
                 ),
               ),
+              const SizedBox(height: 10),
+
+              // Full History Sync Button (6/58, 6/55, 6/49, 6/45, 6/42, 6D)
+              OutlinedButton.icon(
+                onPressed: widget.state.isSyncingHistory
+                    ? null
+                    : () => widget.state.syncAllGamesHistory(pagesPerGame: 3),
+                icon: widget.state.isSyncingHistory
+                    ? SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: p.primary),
+                      )
+                    : Icon(Icons.cloud_download_outlined, color: p.primary),
+                label: Text(
+                  widget.state.isSyncingHistory
+                      ? (widget.state.historySyncStatus ?? 'Syncing...')
+                      : (tl
+                          ? 'I-sync ang Buong Kasaysayan (${widget.state.cachedDrawCount})'
+                          : 'Sync Full History 6/58–6D (${widget.state.cachedDrawCount} cached)'),
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: p.primary,
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(double.infinity, 48),
+                  side: BorderSide(color: p.primary),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+              if (widget.state.historySyncStatus != null && !widget.state.isSyncingHistory) ...[
+                const SizedBox(height: 8),
+                Text(
+                  widget.state.historySyncStatus!,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: p.emeraldDeep),
+                ),
+              ],
             ],
           ),
         ),

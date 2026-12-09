@@ -44,6 +44,19 @@ class SwerteAppState extends ChangeNotifier {
   int _cachedDrawCount = 0;
   String? _fetchStatusMessage;
 
+  static const List<String> defaultGameOrder = [
+    '6/58',
+    '6/55',
+    '6/49',
+    '6/45',
+    '6/42',
+    '6D',
+    '4D',
+    '3D',
+    '2D',
+  ];
+  List<String> _gameOrder = List<String>.from(defaultGameOrder);
+
   List<LottoDraw> _todaysDraws = [];
   List<SavedTicket> _savedTickets = [];
   List<LottoDraw> _pastDraws = [];
@@ -101,11 +114,25 @@ class SwerteAppState extends ChangeNotifier {
   }
 
   List<LottoDraw> get filteredTodaysDraws {
-    if (_todayFilter == 'all') return _todaysDraws;
-    if (_todayFilter == 'jackpot') {
-      return _todaysDraws.where((d) => d.category == DrawCategory.jackpot).toList();
-    }
-    return _todaysDraws.where((d) => d.category == DrawCategory.daily).toList();
+    final list = switch (_todayFilter) {
+      'jackpot' => _todaysDraws.where((d) => d.category == DrawCategory.jackpot).toList(),
+      'daily' => _todaysDraws.where((d) => d.category == DrawCategory.daily).toList(),
+      _ => List<LottoDraw>.from(_todaysDraws),
+    };
+    list.sort((a, b) {
+      final idxA = _orderIndex(a.gameCode);
+      final idxB = _orderIndex(b.gameCode);
+      if (idxA != idxB) return idxA.compareTo(idxB);
+      return b.drawDate.compareTo(a.drawDate);
+    });
+    return list;
+  }
+
+  List<String> get gameOrder => List.unmodifiable(_gameOrder);
+
+  int _orderIndex(String gameCode) {
+    final idx = _gameOrder.indexWhere((g) => g.toLowerCase() == gameCode.toLowerCase());
+    return idx == -1 ? _gameOrder.length : idx;
   }
 
   List<SavedTicket> get savedTickets => List.unmodifiable(_savedTickets);
@@ -226,6 +253,14 @@ class SwerteAppState extends ChangeNotifier {
       _language = prefs.getString('language') ?? 'en';
       _notifyOnNewResults = prefs.getBool('notify_results') ?? true;
       _lastUpdatedLabel = prefs.getString('last_updated') ?? _lastUpdatedLabel;
+      final savedOrder = prefs.getStringList('game_order');
+      if (savedOrder != null && savedOrder.isNotEmpty) {
+        final valid = savedOrder.where((g) => defaultGameOrder.contains(g)).toList();
+        for (final g in defaultGameOrder) {
+          if (!valid.contains(g)) valid.add(g);
+        }
+        _gameOrder = valid;
+      }
     } catch (_) {
       // Fallback to defaults if SharedPreferences isn't available
     }
@@ -239,6 +274,7 @@ class SwerteAppState extends ChangeNotifier {
       await prefs.setString('language', _language);
       await prefs.setBool('notify_results', _notifyOnNewResults);
       await prefs.setString('last_updated', _lastUpdatedLabel);
+      await prefs.setStringList('game_order', _gameOrder);
     } catch (_) {}
   }
 
@@ -263,6 +299,22 @@ class SwerteAppState extends ChangeNotifier {
     if (_currentTabIndex == index) return;
     _currentTabIndex = index;
     notifyListeners();
+  }
+
+  Future<void> reorderGame(int oldIndex, int newIndex) async {
+    if (oldIndex < 0 || oldIndex >= _gameOrder.length || newIndex < 0 || newIndex >= _gameOrder.length) {
+      return;
+    }
+    final item = _gameOrder.removeAt(oldIndex);
+    _gameOrder.insert(newIndex, item);
+    notifyListeners();
+    await _savePrefs();
+  }
+
+  Future<void> resetGameOrder() async {
+    _gameOrder = List<String>.from(defaultGameOrder);
+    notifyListeners();
+    await _savePrefs();
   }
 
   Future<void> setUiScale(double scale) async {

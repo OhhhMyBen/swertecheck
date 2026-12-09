@@ -242,7 +242,133 @@ class DisplayComfortScreen extends StatelessWidget {
         ),
         const SizedBox(height: 16),
 
-        // Card 3: Language & Draw Alerts
+        // Card 3: Lotto Display Order (Drag-and-Drop Hierarchy Canvas)
+        SwerteCard(
+          palette: p,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          tl ? 'Pagkakasunod-sunod ng Lotto' : 'Lotto Display Order',
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                            color: p.onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          tl
+                              ? 'I-drag pataas o pababa ang gusto mong mauna'
+                              : 'Drag any lotto game up or down to set top or bottom',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                            color: p.onSurfaceMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: state.resetGameOrder,
+                    child: Text(
+                      tl ? 'I-reset' : 'Reset',
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: p.primary),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              ReorderableListView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                buildDefaultDragHandles: false,
+                itemCount: state.gameOrder.length,
+                onReorderItem: state.reorderGame,
+                proxyDecorator: (child, index, animation) {
+                  return Material(
+                    elevation: 6,
+                    color: Colors.transparent,
+                    borderRadius: BorderRadius.circular(12),
+                    child: child,
+                  );
+                },
+                itemBuilder: (context, index) {
+                  final code = state.gameOrder[index];
+                  final label = _gameLabel(code);
+                  final isTop = index == 0;
+                  return Container(
+                    key: ValueKey('order-$code'),
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: isTop ? p.primaryTint : p.surface,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: isTop ? p.primary : p.outline,
+                        width: isTop ? 1.5 : 1,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 30,
+                          height: 30,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: isTop ? p.primary : p.surfaceSubtle,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Text(
+                            '${index + 1}',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              color: isTop ? p.onPrimary : p.onSurface,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            label,
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: p.onSurface,
+                            ),
+                          ),
+                        ),
+                        ReorderableDragStartListener(
+                          index: index,
+                          child: Padding(
+                            padding: const EdgeInsets.all(6),
+                            child: Icon(
+                              Icons.drag_indicator,
+                              color: isTop ? p.primary : p.onSurfaceMuted,
+                              size: 24,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // Card 4: Language & Draw Alerts
         SwerteCard(
           palette: p,
           child: Column(
@@ -313,6 +439,21 @@ class DisplayComfortScreen extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  static String _gameLabel(String code) {
+    return switch (code) {
+      '6/58' => 'Ultra Lotto 6/58',
+      '6/55' => 'Grand Lotto 6/55',
+      '6/49' => 'Super Lotto 6/49',
+      '6/45' => 'Mega Lotto 6/45',
+      '6/42' => 'Lotto 6/42',
+      '6D' => '6D Lotto',
+      '4D' => '4D Lotto',
+      '3D' => '3D Lotto (Swertres)',
+      '2D' => '2D Lotto (EZ2)',
+      _ => code,
+    };
   }
 }
 

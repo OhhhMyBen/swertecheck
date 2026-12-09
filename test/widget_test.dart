@@ -135,6 +135,23 @@ void main() {
     expect(parsed.any((d) => d.gameCode == '2D' && d.drawTimeLabel == '9:00 PM Draw' && d.numbers.join('-') == '30-13'), isTrue);
   });
 
+  test('SwerteAppState reorders lotto hierarchy and sorts Today draws', () async {
+    sqfliteFfiInit();
+    final db = DatabaseService(inMemory: true, factory: databaseFactoryFfi);
+    final state = SwerteAppState(db: db);
+    await state.initialize(fetchRemoteOnStart: false);
+
+    // Move 3D (index 7) to the top (index 0)
+    final idx3D = state.gameOrder.indexOf('3D');
+    await state.reorderGame(idx3D, 0);
+    expect(state.gameOrder.first, '3D');
+    expect(state.filteredTodaysDraws.first.gameCode, '3D');
+
+    await state.resetGameOrder();
+    expect(state.gameOrder.first, '6/58');
+    await db.close();
+  });
+
   testWidgets('SwerteCheckApp default constructor renders loading/fallback UI without error', (tester) async {
     await tester.pumpWidget(const SwerteCheckApp(fetchRemoteOnStart: false));
     await tester.pump();
@@ -199,11 +216,11 @@ void main() {
       scrollable: find.descendant(
         of: find.byType(DisplayComfortScreen),
         matching: find.byType(Scrollable),
-      ),
+      ).first,
     );
     await tester.tap(find.text('Tagalog'));
     await tester.pumpAndSettle();
-    expect(find.text('Kulay ng Screen'), findsOneWidget);
+    expect(find.text('Wika'), findsOneWidget);
 
     await tester.runAsync(() => db.close());
   });

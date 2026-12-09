@@ -171,9 +171,6 @@ class SwerteAppState extends ChangeNotifier {
     if (fetchRemoteOnStart) {
       try {
         await refreshTodaysResults(silent: true);
-        if (_cachedDrawCount < 30) {
-          syncAllGamesHistory(pagesPerGame: 2);
-        }
       } catch (e) {
         debugPrint('Remote fetch on start skipped: $e');
       }
@@ -480,38 +477,56 @@ class SwerteAppState extends ChangeNotifier {
     }
   }
 
-  Future<void> syncAllGamesHistory({int pagesPerGame = 3}) async {
+  Future<void> syncAllGamesHistory({int pagesPerGame = 1}) async {
     if (_isSyncingHistory) return;
     _isSyncingHistory = true;
     _historySyncStatus = isTagalog
-        ? 'Kinukuha ang buong kasaysayan ng 6/58–6D...'
-        : 'Syncing full history (6/58, 6/55, 6/49, 6/45, 6/42, 6D)...';
+        ? 'Kinukuha ang kasaysayan ng 6/58–6D...'
+        : 'Syncing history (6/58–6D)...';
     notifyListeners();
 
-    final result = await _pcso.fetchAllGamesHistory(
-      maxPagesPerGame: pagesPerGame,
-      onProgress: (game, total) {
+    try {
+      final result = await _pcso
+          .fetchAllGamesHistory(
+            maxPagesPerGame: pagesPerGame,
+            onProgress: (game, total) {
+              _historySyncStatus = isTagalog
+                  ? 'Kinukuha ang $game ($total na resulta)...'
+                  : 'Syncing $game ($total draws fetched)...';
+              notifyListeners();
+            },
+          )
+          .timeout(
+            const Duration(seconds: 12),
+            onTimeout: () => PcsoFetchResult(
+              draws: const [],
+              fromNetwork: false,
+              fetchedAt: DateTime.now(),
+              errorMessage: isTagalog
+                  ? 'Nag-timeout ang pag-sync. Subukan ulit.'
+                  : 'Sync timed out. Showing cached results.',
+            ),
+          );
+
+      if (result.fromNetwork && result.draws.isNotEmpty) {
+        await _db.upsertDraws(result.draws);
+        await _reloadFromDb();
+        await _recomputePredictor();
         _historySyncStatus = isTagalog
-            ? 'Kinukuha ang $game ($total na resulta)...'
-            : 'Syncing $game ($total draws fetched)...';
-        notifyListeners();
-      },
-    );
-
-    if (result.fromNetwork && result.draws.isNotEmpty) {
-      await _db.upsertDraws(result.draws);
-      await _reloadFromDb();
-      await _recomputePredictor();
+            ? 'Na-save ang $_cachedDrawCount na opisyal na resulta!'
+            : 'Synced! $_cachedDrawCount official draws cached offline.';
+      } else {
+        _historySyncStatus = result.errorMessage ??
+            (isTagalog ? 'Hindi maabot ang server.' : 'Could not reach history feed.');
+      }
+    } catch (e) {
       _historySyncStatus = isTagalog
-          ? 'Na-save ang $_cachedDrawCount na opisyal na resulta!'
-          : 'Synced! $_cachedDrawCount official draws cached offline.';
-    } else {
-      _historySyncStatus = result.errorMessage ??
-          (isTagalog ? 'Hindi maabot ang server.' : 'Could not reach history feed.');
+          ? 'May error sa pag-sync. Gamit ang cache.'
+          : 'Sync error. Using cached draws.';
+    } finally {
+      _isSyncingHistory = false;
+      notifyListeners();
     }
-
-    _isSyncingHistory = false;
-    notifyListeners();
   }
 
   Future<void> setPredictorGame(String game) async {

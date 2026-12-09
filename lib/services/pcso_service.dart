@@ -71,9 +71,9 @@ class PcsoService {
     );
   }
 
-  /// Fetches historical draw results for 6/58, 6/55, 6/49, 6/45, 6/42, and 6D Lotto in parallel.
+  /// Fetches historical draw results for 6/58, 6/55, 6/49, 6/45, 6/42, and 6D Lotto quickly.
   Future<PcsoFetchResult> fetchAllGamesHistory({
-    int maxPagesPerGame = 2,
+    int maxPagesPerGame = 1,
     void Function(String gameCode, int totalFetched)? onProgress,
   }) async {
     final fetchedAt = DateTime.now();
@@ -97,14 +97,14 @@ class PcsoService {
             queryParameters: {
               'categories': philNewsPcsoCategoryId.toString(),
               'search': searchQuery,
-              'per_page': '25',
+              'per_page': '10',
               'page': page.toString(),
               '_fields': 'date,title,content',
             },
           );
           final resp = await _client
               .get(uri, headers: {'Accept': 'application/json', 'User-Agent': _headers['User-Agent']!})
-              .timeout(const Duration(seconds: 10));
+              .timeout(const Duration(seconds: 6));
 
           if (resp.statusCode != 200) break;
 
@@ -127,7 +127,7 @@ class PcsoService {
 
           onProgress?.call(gameCode, allDraws.length);
 
-          if (list.length < 25) break;
+          if (list.length < 10) break;
         } catch (_) {
           break;
         }

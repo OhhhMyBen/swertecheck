@@ -186,7 +186,7 @@ class _PastDrawsScreenState extends State<PastDrawsScreen> {
               OutlinedButton.icon(
                 onPressed: widget.state.isSyncingHistory
                     ? null
-                    : () => widget.state.syncAllGamesHistory(pagesPerGame: 3),
+                    : () => widget.state.syncAllGamesHistory(pagesPerGame: 1),
                 icon: widget.state.isSyncingHistory
                     ? SizedBox(
                         width: 18,

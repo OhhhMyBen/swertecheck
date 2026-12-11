@@ -46,13 +46,13 @@ class PcsoService {
       return direct;
     }
 
-    // 2. Fallback to live PCSO results feed via PhilNews WP JSON API (fast 25-post fetch)
+    // 2. Fallback to live PCSO results feed via PhilNews WP JSON API (fast 30-post fetch covering all games)
     return _fetchFromPhilNews(
       startDate: now.subtract(const Duration(days: 7)),
       endDate: now,
       gameCode: 'all',
       markLatestAsToday: true,
-      perPage: 25,
+      perPage: 30,
     );
   }
 

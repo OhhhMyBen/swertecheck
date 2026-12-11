@@ -300,41 +300,20 @@ class DatabaseService {
 
   Future<List<LottoDraw>> getTodaysDraws() async {
     final db = await database;
-    final now = DateTime.now();
-    final todayStart = DateTime(now.year, now.month, now.day).toIso8601String();
-
-    // 1. Check if there are actual draws from today (deduplicated per game/slot)
-    final todayRows = await db.query(
-      'draw_results',
-      where: 'draw_date >= ?',
-      whereArgs: [todayStart],
-      orderBy: 'draw_date DESC',
-    );
-    if (todayRows.isNotEmpty) {
-      final latestToday = <String, LottoDraw>{};
-      for (final row in todayRows) {
-        final draw = LottoDraw.fromMap(row);
-        final code = draw.gameCode.toUpperCase();
-        final key = (code == '3D' || code == '2D')
-            ? '$code-${draw.drawTimeLabel.toUpperCase()}'
-            : code;
-        latestToday.putIfAbsent(key, () => draw);
-      }
-      return latestToday.values.toList();
-    }
-
-    // 2. Otherwise, fall back to the latest draw per game (e.g. before 2PM/5PM/9PM draws)
+    // Always return the latest completed draw for every game (and 3D/2D draw time)
+    // so Today's screen shows all PCSO games even on days when only 2-3 games are drawn.
     final allRows = await db.query(
       'draw_results',
       orderBy: 'draw_date DESC',
-      limit: 60,
+      limit: 100,
     );
     final latestByGame = <String, LottoDraw>{};
     for (final row in allRows) {
       final draw = LottoDraw.fromMap(row);
-      final key = draw.category == DrawCategory.daily
-          ? '${draw.gameCode}-${draw.drawTimeLabel}'
-          : draw.gameCode;
+      final code = draw.gameCode.toUpperCase();
+      final key = (code == '3D' || code == '2D')
+          ? '$code-${draw.drawTimeLabel.toUpperCase()}'
+          : code;
       latestByGame.putIfAbsent(key, () => draw);
     }
     return latestByGame.values.toList();

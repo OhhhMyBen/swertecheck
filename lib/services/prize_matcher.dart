@@ -54,6 +54,7 @@ class PrizeMatcher {
           statusTextTagalog: 'Tumama ng $count Numero! ($prizeStr) • Kunin sa $claimTl',
           isWinner: true,
           betStatus: BetStatus.won,
+          checkedDraw: bestDraw,
         );
       }
 
@@ -72,6 +73,7 @@ class PrizeMatcher {
             : 'Hindi Tumama • $count lang ang tama (kailangan 3+)',
         isWinner: false,
         betStatus: BetStatus.missed,
+        checkedDraw: bestDraw,
       );
     } else {
       // Digit games (3D, 2D, 4D, 6D)
@@ -99,6 +101,7 @@ class PrizeMatcher {
             statusTextTagalog: 'Eksaktong Tama! ($prizeStr) • Kunin sa $claim',
             isWinner: true,
             betStatus: BetStatus.won,
+            checkedDraw: draw,
           );
           }
         }
@@ -115,6 +118,7 @@ class PrizeMatcher {
         statusTextTagalog: 'Hindi Tumama • Sinuri ang ${matchingDraws.first.drawTimeLabel}',
         isWinner: false,
         betStatus: BetStatus.missed,
+        checkedDraw: matchingDraws.first,
       );
     }
   }

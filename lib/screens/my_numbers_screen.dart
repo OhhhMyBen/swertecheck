@@ -304,6 +304,41 @@ class _SavedTicketCard extends StatelessWidget {
                       : palette.onSurface),
               scale: ballScale,
             ),
+          if (match.checkedDraw != null) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: palette.surface,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: palette.outline),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${isTagalog ? "Petsa ng Bola" : "Draw Date"}: ${match.checkedDraw!.dateLabel} • ${match.checkedDraw!.drawTimeLabel}',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: palette.onSurfaceMuted,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${isTagalog ? "Panalong Numero" : "Winning Combo"}: ${match.checkedDraw!.numbers.map((n) => isJackpot ? n.toString().padLeft(2, '0') : '$n').join(' - ')}',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: palette.onSurface,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 16),
           Container(
             padding: const EdgeInsets.only(top: 12),

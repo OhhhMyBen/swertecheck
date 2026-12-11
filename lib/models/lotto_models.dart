@@ -133,6 +133,7 @@ class TicketMatchResult {
   final String statusTextTagalog;
   final bool isWinner;
   final BetStatus betStatus;
+  final LottoDraw? checkedDraw;
 
   const TicketMatchResult({
     required this.ticket,
@@ -145,6 +146,7 @@ class TicketMatchResult {
     required this.statusTextTagalog,
     required this.isWinner,
     required this.betStatus,
+    this.checkedDraw,
   });
 }
 

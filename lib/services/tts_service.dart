@@ -4,31 +4,61 @@ import 'package:flutter_tts/flutter_tts.dart';
 class TtsService {
   FlutterTts? _tts;
   bool _initialized = false;
+  VoidCallback? _onFinished;
 
   Future<void> _ensureInit() async {
     if (_initialized) return;
     _initialized = true;
     try {
-      _tts = FlutterTts();
-      await _tts?.setSpeechRate(0.42);
-      await _tts?.setPitch(1.0);
-      await _tts?.setVolume(1.0);
+      final tts = FlutterTts();
+      _tts = tts;
+      await tts.setSpeechRate(0.45);
+      await tts.setPitch(1.0);
+      await tts.setVolume(1.0);
+      tts.setCompletionHandler(() => _onFinished?.call());
+      tts.setCancelHandler(() => _onFinished?.call());
+      tts.setErrorHandler((_) => _onFinished?.call());
     } catch (e) {
       debugPrint('TTS init skipped: $e');
       _tts = null;
     }
   }
 
-  Future<void> speak(String text, {required bool isTagalog}) async {
+  Future<bool> speak(
+    String text, {
+    required bool isTagalog,
+    VoidCallback? onFinished,
+  }) async {
+    _onFinished = onFinished;
     await _ensureInit();
     try {
-      if (_tts == null) return;
-      await _tts!.stop();
-      await _tts!.setLanguage(isTagalog ? 'fil-PH' : 'en-PH');
-      await _tts!.setSpeechRate(0.42);
-      await _tts!.speak(text);
+      final tts = _tts;
+      if (tts == null) {
+        onFinished?.call();
+        return false;
+      }
+      await tts.stop();
+
+      final candidates = isTagalog
+          ? const ['fil-PH', 'tl-PH', 'en-US']
+          : const ['en-PH', 'en-US', 'en-GB'];
+
+      for (final lang in candidates) {
+        final avail = await tts.isLanguageAvailable(lang);
+        if (avail == true || avail == 1) {
+          await tts.setLanguage(lang);
+          break;
+        }
+      }
+
+      await tts.setSpeechRate(0.45);
+      await tts.setVolume(1.0);
+      final res = await tts.speak(text);
+      return res == 1;
     } catch (e) {
       debugPrint('TTS speak error: $e');
+      onFinished?.call();
+      return false;
     }
   }
 
@@ -36,5 +66,6 @@ class TtsService {
     try {
       await _tts?.stop();
     } catch (_) {}
+    _onFinished?.call();
   }
 }

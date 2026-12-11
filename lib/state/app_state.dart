@@ -68,6 +68,7 @@ class SwerteAppState extends ChangeNotifier {
   bool _isFetchingToday = false;
   bool _isSearchingPast = false;
   bool _isSyncingHistory = false;
+  bool _isSpeaking = false;
   String? _historySyncStatus;
   int _cachedDrawCount = 0;
   int _predictorSampleCount = 0;
@@ -114,6 +115,7 @@ class SwerteAppState extends ChangeNotifier {
   bool get isFetchingToday => _isFetchingToday;
   bool get isSearchingPast => _isSearchingPast;
   bool get isSyncingHistory => _isSyncingHistory;
+  bool get isSpeaking => _isSpeaking;
   String? get historySyncStatus => _historySyncStatus;
   int get cachedDrawCount => _cachedDrawCount;
   int get predictorSampleCount => _predictorSampleCount;
@@ -621,24 +623,56 @@ class SwerteAppState extends ChangeNotifier {
     }
   }
 
-  Future<void> speakTodaysResults() async {
-    if (_todaysDraws.isEmpty) return;
-    final buf = StringBuffer();
-    if (isTagalog) {
-      buf.write('Narito ang mga panalong numero ngayon sa PCSO Lotto. ');
-      for (final d in filteredTodaysDraws) {
-        buf.write('${d.gameName}: ${d.numbers.join(", ")}. ');
-      }
-    } else {
-      buf.write("Here are today's PCSO Lotto winning numbers. ");
-      for (final d in filteredTodaysDraws) {
-        buf.write('${d.gameName}: ${d.numbers.join(", ")}. ');
-      }
+  Future<void> toggleSpeakTodaysResults() async {
+    if (_isSpeaking) {
+      await stopSpeaking();
+      return;
     }
-    await _tts.speak(buf.toString(), isTagalog: isTagalog);
+    await speakTodaysResults();
   }
 
-  Future<void> stopSpeaking() => _tts.stop();
+  Future<void> speakTodaysResults() async {
+    final draws = filteredTodaysDraws;
+    if (draws.isEmpty) return;
+
+    final buf = StringBuffer();
+    if (isTagalog) {
+      buf.write('Narito ang mga panalong numero sa PCSO Lotto. ');
+    } else {
+      buf.write("Here are the latest PCSO Lotto winning numbers. ");
+    }
+
+    for (final d in draws) {
+      final spokenGame = d.gameName.replaceAll('/', ' ').replaceAll('•', '');
+      final spokenNums = d.numbers.map((n) => n.toString()).join(', ');
+      buf.write('$spokenGame: $spokenNums. ');
+    }
+
+    _isSpeaking = true;
+    notifyListeners();
+
+    final started = await _tts.speak(
+      buf.toString(),
+      isTagalog: isTagalog,
+      onFinished: () {
+        if (_isSpeaking) {
+          _isSpeaking = false;
+          notifyListeners();
+        }
+      },
+    );
+
+    if (!started && _isSpeaking) {
+      _isSpeaking = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> stopSpeaking() async {
+    _isSpeaking = false;
+    notifyListeners();
+    await _tts.stop();
+  }
 
   Future<void> searchPastDraws({
     required String gameCode,

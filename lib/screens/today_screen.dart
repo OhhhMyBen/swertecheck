@@ -121,26 +121,17 @@ class TodayScreen extends StatelessWidget {
           width: double.infinity,
           child: FilledButton.icon(
             onPressed: () async {
-              await state.speakTodaysResults();
-              if (!context.mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    tl
-                        ? 'Binabasa nang malakas ang mga panalong numero...'
-                        : 'Reading winning numbers aloud...',
-                  ),
-                  duration: const Duration(seconds: 2),
-                ),
-              );
+              await state.toggleSpeakTodaysResults();
             },
-            icon: const Icon(Icons.volume_up, size: 26),
+            icon: Icon(state.isSpeaking ? Icons.stop_circle_outlined : Icons.volume_up, size: 26),
             label: Text(
-              tl ? 'Basahin nang Malakas ang Numero' : 'Read Winning Numbers Aloud',
+              state.isSpeaking
+                  ? (tl ? 'Ihinto ang Pagbasa' : 'Stop Reading')
+                  : (tl ? 'Basahin nang Malakas ang Numero' : 'Read Winning Numbers Aloud'),
               textAlign: TextAlign.center,
             ),
             style: FilledButton.styleFrom(
-              backgroundColor: p.primary,
+              backgroundColor: state.isSpeaking ? const Color(0xFFDC2626) : p.primary,
               foregroundColor: p.onPrimary,
               minimumSize: const Size(double.infinity, 56),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),

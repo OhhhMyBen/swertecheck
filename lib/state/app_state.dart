@@ -64,6 +64,7 @@ class SwerteAppState extends ChangeNotifier {
   DateTime _pastStartDate = DateTime(2026, 11, 1);
   DateTime _pastEndDate = DateTime(2026, 12, 9);
   String _predictorGame = '6/55';
+  PredictionAlgorithmType _selectedAlgorithm = PredictionAlgorithmType.gemini;
   String _lastUpdatedLabel = 'Tue, Dec 8, 2026 • Updated 9:10 PM';
   bool _isFetchingToday = false;
   bool _isSearchingPast = false;
@@ -111,6 +112,7 @@ class SwerteAppState extends ChangeNotifier {
   DateTime get pastStartDate => _pastStartDate;
   DateTime get pastEndDate => _pastEndDate;
   String get predictorGame => _predictorGame;
+  PredictionAlgorithmType get selectedAlgorithm => _selectedAlgorithm;
   String get lastUpdatedLabel => _lastUpdatedLabel;
   bool get isFetchingToday => _isFetchingToday;
   bool get isSearchingPast => _isSearchingPast;
@@ -412,6 +414,10 @@ class SwerteAppState extends ChangeNotifier {
         }
         _gameOrder = valid;
       }
+      final algoIdx = prefs.getInt('prediction_algorithm') ?? 0;
+      if (algoIdx >= 0 && algoIdx < PredictionAlgorithmType.values.length) {
+        _selectedAlgorithm = PredictionAlgorithmType.values[algoIdx];
+      }
       final pinnedListJson = prefs.getString('pinned_today_bets');
       if (pinnedListJson != null && pinnedListJson.isNotEmpty) {
         final decoded = jsonDecode(pinnedListJson) as List<dynamic>;
@@ -433,6 +439,7 @@ class SwerteAppState extends ChangeNotifier {
       await prefs.setBool('notify_results', _notifyOnNewResults);
       await prefs.setString('last_updated', _lastUpdatedLabel);
       await prefs.setStringList('game_order', _gameOrder);
+      await prefs.setInt('prediction_algorithm', _selectedAlgorithm.index);
       if (_pinnedTodayBets.isNotEmpty) {
         await prefs.setString(
           'pinned_today_bets',
@@ -464,8 +471,16 @@ class SwerteAppState extends ChangeNotifier {
             .toList();
       }
       _sampleCountsByGame[game] = history.length;
-      _allHotCold[game] = PredictorEngine.computeHotCold(history, game);
-      _allLuckySets[game] = PredictorEngine.generateLuckySets(history, game);
+      _allHotCold[game] = PredictorEngine.computeHotCold(
+        history,
+        game,
+        algorithm: _selectedAlgorithm,
+      );
+      _allLuckySets[game] = PredictorEngine.generateLuckySets(
+        history,
+        game,
+        algorithm: _selectedAlgorithm,
+      );
     }
 
     _predictorSampleCount = _sampleCountsByGame[_predictorGame] ?? 0;
@@ -773,6 +788,14 @@ class SwerteAppState extends ChangeNotifier {
       _isSyncingHistory = false;
       notifyListeners();
     }
+  }
+
+  Future<void> setPredictionAlgorithm(PredictionAlgorithmType type) async {
+    if (_selectedAlgorithm == type) return;
+    _selectedAlgorithm = type;
+    await _recomputePredictor();
+    notifyListeners();
+    await _savePrefs();
   }
 
   Future<void> setPredictorGame(String game) async {

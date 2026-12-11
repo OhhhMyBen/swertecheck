@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/predictor_engine.dart';
 import '../state/app_state.dart';
 import '../theme/swerte_theme.dart';
 import '../widgets/swerte_widgets.dart';
@@ -48,6 +49,36 @@ class LuckyPicksScreen extends StatelessWidget {
             fontSize: 18,
             fontWeight: FontWeight.w600,
             color: p.onSurfaceSecondary,
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // Prediction Algorithm Selector (Gemini, Claude, ChatGPT, Grok)
+        SwerteCard(
+          palette: p,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                tl ? 'Pumili ng Algorithm:' : 'Prediction Algorithm:',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: p.onSurface,
+                ),
+              ),
+              const SizedBox(height: 10),
+              for (var i = 0; i < PredictionAlgorithmType.values.length; i++) ...[
+                _AlgorithmOptionTile(
+                  type: PredictionAlgorithmType.values[i],
+                  label: PredictorEngine.algorithmDisplayName(PredictionAlgorithmType.values[i]),
+                  selected: state.selectedAlgorithm == PredictionAlgorithmType.values[i],
+                  palette: p,
+                  onTap: () => state.setPredictionAlgorithm(PredictionAlgorithmType.values[i]),
+                ),
+                if (i < PredictionAlgorithmType.values.length - 1) const SizedBox(height: 8),
+              ],
+            ],
           ),
         ),
         const SizedBox(height: 16),
@@ -285,6 +316,60 @@ class _GameLuckyPicksCard extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _AlgorithmOptionTile extends StatelessWidget {
+  final PredictionAlgorithmType type;
+  final String label;
+  final bool selected;
+  final SwertePalette palette;
+  final VoidCallback onTap;
+
+  const _AlgorithmOptionTile({
+    required this.type,
+    required this.label,
+    required this.selected,
+    required this.palette,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 48),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: selected ? palette.primaryTint : palette.surface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: selected ? palette.primary : palette.outline,
+            width: selected ? 2 : 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: selected ? palette.primary : palette.onSurface,
+                ),
+              ),
+            ),
+            Icon(
+              selected ? Icons.check_circle : Icons.radio_button_unchecked,
+              color: selected ? palette.primary : palette.onSurfaceMuted,
+            ),
+          ],
+        ),
       ),
     );
   }

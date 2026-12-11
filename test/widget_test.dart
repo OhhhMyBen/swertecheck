@@ -6,6 +6,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:swertecheck/main.dart';
 import 'package:swertecheck/models/lotto_models.dart';
 import 'package:swertecheck/screens/display_comfort_screen.dart';
+import 'package:swertecheck/screens/lucky_picks_screen.dart';
 import 'package:swertecheck/screens/my_numbers_screen.dart';
 import 'package:swertecheck/screens/today_screen.dart';
 import 'package:swertecheck/services/database_service.dart';
@@ -217,6 +218,16 @@ void main() {
     await tester.tap(find.text('Lucky Picks'));
     await tester.pumpAndSettle();
     expect(find.text('Lucky Picks Helper'), findsOneWidget);
+    expect(find.text('Prediction Algorithm:'), findsOneWidget);
+    expect(find.text('Gemini Lotto Prediction'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Generate New Lucky Picks'),
+      200,
+      scrollable: find.descendant(
+        of: find.byType(LuckyPicksScreen),
+        matching: find.byType(Scrollable),
+      ),
+    );
     expect(find.text('Generate New Lucky Picks'), findsOneWidget);
 
     // Tab 5: Display & switch to Tagalog

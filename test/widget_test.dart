@@ -183,7 +183,6 @@ void main() {
 
     // Tab 1: Today
     expect(find.text('PCSO Lotto Today'), findsOneWidget);
-    expect(find.text('Read Winning Numbers Aloud'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('ULTRA LOTTO 6/58'),
       200,

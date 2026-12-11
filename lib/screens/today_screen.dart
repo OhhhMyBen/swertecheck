@@ -116,32 +116,6 @@ class TodayScreen extends StatelessWidget {
         ),
         const SizedBox(height: 16),
 
-        // Giant Voice Readout Button (On-device TTS)
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton.icon(
-            onPressed: () async {
-              await state.toggleSpeakTodaysResults();
-            },
-            icon: Icon(state.isSpeaking ? Icons.stop_circle_outlined : Icons.volume_up, size: 26),
-            label: Text(
-              state.isSpeaking
-                  ? (tl ? 'Ihinto ang Pagbasa' : 'Stop Reading')
-                  : (tl ? 'Basahin nang Malakas ang Numero' : 'Read Winning Numbers Aloud'),
-              textAlign: TextAlign.center,
-            ),
-            style: FilledButton.styleFrom(
-              backgroundColor: state.isSpeaking ? const Color(0xFFDC2626) : p.primary,
-              foregroundColor: p.onPrimary,
-              minimumSize: const Size(double.infinity, 56),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-            ),
-          ),
-        ),
-        const SizedBox(height: 16),
-
         // Pinned Today's Bet Cards (supports multiple bets for the same game)
         for (final pinnedResult in pinnedResults) ...[
           _PinnedTodayBetCard(

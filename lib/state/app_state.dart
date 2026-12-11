@@ -10,6 +10,32 @@ import '../services/prize_matcher.dart';
 import '../services/tts_service.dart';
 import '../theme/swerte_theme.dart';
 
+class _PinnedBetEntry {
+  final SavedTicket ticket;
+  final String? baselineDrawId;
+  final bool revealed;
+
+  const _PinnedBetEntry({
+    required this.ticket,
+    required this.baselineDrawId,
+    required this.revealed,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'ticket': ticket.toMap(),
+        'baseline_draw_id': baselineDrawId,
+        'revealed': revealed,
+      };
+
+  factory _PinnedBetEntry.fromJson(Map<String, dynamic> json) {
+    return _PinnedBetEntry(
+      ticket: SavedTicket.fromMap(Map<String, Object?>.from(json['ticket'] as Map)),
+      baselineDrawId: json['baseline_draw_id'] as String?,
+      revealed: json['revealed'] as bool? ?? false,
+    );
+  }
+}
+
 class SwerteAppState extends ChangeNotifier {
   final DatabaseService _db;
   final PcsoService _pcso;
@@ -46,9 +72,7 @@ class SwerteAppState extends ChangeNotifier {
   int _cachedDrawCount = 0;
   int _predictorSampleCount = 0;
   String? _fetchStatusMessage;
-  SavedTicket? _pinnedTodayBet;
-  String? _pinnedBetBaselineDrawId;
-  bool _pinnedBetRevealed = false;
+  List<_PinnedBetEntry> _pinnedTodayBets = [];
 
   static const List<String> defaultGameOrder = [
     '6/58',
@@ -94,26 +118,25 @@ class SwerteAppState extends ChangeNotifier {
   int get cachedDrawCount => _cachedDrawCount;
   int get predictorSampleCount => _predictorSampleCount;
   String? get fetchStatusMessage => _fetchStatusMessage;
-  SavedTicket? get pinnedTodayBet => _pinnedTodayBet;
-
-  TicketMatchResult? get pinnedTodayBetResult {
-    final bet = _pinnedTodayBet;
-    if (bet == null) return null;
-    if (!_pinnedBetRevealed) {
-      return TicketMatchResult(
-        ticket: bet,
-        matchedNumbers: const [],
-        matchCount: 0,
-        estimatedPrize: 0,
-        prizeFormatted: '₱0',
-        claimLocation: '',
-        statusText: 'Pinned • Waiting for ${bet.gameCode} result...',
-        statusTextTagalog: 'Naka-pin • Naghihintay ng resulta ng ${bet.gameCode}...',
-        isWinner: false,
-        betStatus: BetStatus.waiting,
-      );
-    }
-    return PrizeMatcher.evaluate(bet, _todaysDraws);
+  List<TicketMatchResult> get pinnedTodayBetResults {
+    return _pinnedTodayBets.map((entry) {
+      if (!entry.revealed) {
+        return TicketMatchResult(
+          ticket: entry.ticket,
+          matchedNumbers: const [],
+          matchCount: 0,
+          estimatedPrize: 0,
+          prizeFormatted: '₱0',
+          claimLocation: '',
+          statusText: 'Pinned • Waiting for ${entry.ticket.gameCode} result...',
+          statusTextTagalog:
+              'Naka-pin • Naghihintay ng resulta ng ${entry.ticket.gameCode}...',
+          isWinner: false,
+          betStatus: BetStatus.waiting,
+        );
+      }
+      return PrizeMatcher.evaluate(entry.ticket, _todaysDraws);
+    }).toList();
   }
   bool get initialized => _initialized;
 
@@ -197,7 +220,7 @@ class SwerteAppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> setPinnedTodayBet({
+  Future<void> addPinnedTodayBet({
     required String gameCode,
     required List<int> numbers,
   }) async {
@@ -216,25 +239,32 @@ class SwerteAppState extends ChangeNotifier {
     final latestForGame = _todaysDraws.where(
       (d) => d.gameCode.toLowerCase() == gameCode.toLowerCase(),
     );
-    _pinnedBetBaselineDrawId = latestForGame.isNotEmpty ? latestForGame.first.id : null;
-    _pinnedBetRevealed = false;
-    _pinnedTodayBet = SavedTicket(
-      id: 'pinned-today-bet',
-      title: isTagalog ? 'Taya Ngayon ($gameCode)' : "Today's Bet ($gameCode)",
+    final baselineId = latestForGame.isNotEmpty ? latestForGame.first.id : null;
+    final countForGame =
+        _pinnedTodayBets.where((b) => b.ticket.gameCode.toLowerCase() == gameCode.toLowerCase()).length +
+            1;
+    final ticket = SavedTicket(
+      id: 'pinned-${DateTime.now().microsecondsSinceEpoch}',
+      title: isTagalog ? 'Taya #$countForGame ($gameCode)' : "Bet #$countForGame ($gameCode)",
       gameName: gameName,
       gameCode: gameCode,
       category: isDaily ? DrawCategory.daily : DrawCategory.jackpot,
       numbers: numbers,
       createdAt: DateTime.now(),
     );
+    _pinnedTodayBets.add(
+      _PinnedBetEntry(
+        ticket: ticket,
+        baselineDrawId: baselineId,
+        revealed: false,
+      ),
+    );
     notifyListeners();
     await _savePrefs();
   }
 
-  Future<void> clearPinnedTodayBet() async {
-    _pinnedTodayBet = null;
-    _pinnedBetBaselineDrawId = null;
-    _pinnedBetRevealed = false;
+  Future<void> removePinnedTodayBet(String ticketId) async {
+    _pinnedTodayBets.removeWhere((b) => b.ticket.id == ticketId);
     notifyListeners();
     await _savePrefs();
   }
@@ -380,12 +410,12 @@ class SwerteAppState extends ChangeNotifier {
         }
         _gameOrder = valid;
       }
-      final pinnedJson = prefs.getString('pinned_today_bet');
-      if (pinnedJson != null && pinnedJson.isNotEmpty) {
-        final map = jsonDecode(pinnedJson) as Map<String, dynamic>;
-        _pinnedTodayBet = SavedTicket.fromMap(map);
-        _pinnedBetBaselineDrawId = prefs.getString('pinned_bet_baseline_id');
-        _pinnedBetRevealed = prefs.getBool('pinned_bet_revealed') ?? false;
+      final pinnedListJson = prefs.getString('pinned_today_bets');
+      if (pinnedListJson != null && pinnedListJson.isNotEmpty) {
+        final decoded = jsonDecode(pinnedListJson) as List<dynamic>;
+        _pinnedTodayBets = decoded
+            .map((e) => _PinnedBetEntry.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList();
       }
     } catch (_) {
       // Fallback to defaults if SharedPreferences isn't available
@@ -401,18 +431,13 @@ class SwerteAppState extends ChangeNotifier {
       await prefs.setBool('notify_results', _notifyOnNewResults);
       await prefs.setString('last_updated', _lastUpdatedLabel);
       await prefs.setStringList('game_order', _gameOrder);
-      if (_pinnedTodayBet != null) {
-        await prefs.setString('pinned_today_bet', jsonEncode(_pinnedTodayBet!.toMap()));
-        if (_pinnedBetBaselineDrawId != null) {
-          await prefs.setString('pinned_bet_baseline_id', _pinnedBetBaselineDrawId!);
-        } else {
-          await prefs.remove('pinned_bet_baseline_id');
-        }
-        await prefs.setBool('pinned_bet_revealed', _pinnedBetRevealed);
+      if (_pinnedTodayBets.isNotEmpty) {
+        await prefs.setString(
+          'pinned_today_bets',
+          jsonEncode(_pinnedTodayBets.map((e) => e.toJson()).toList()),
+        );
       } else {
-        await prefs.remove('pinned_today_bet');
-        await prefs.remove('pinned_bet_baseline_id');
-        await prefs.remove('pinned_bet_revealed');
+        await prefs.remove('pinned_today_bets');
       }
     } catch (_) {}
   }
@@ -547,24 +572,34 @@ class SwerteAppState extends ChangeNotifier {
       }
       _lastUpdatedLabel = _formatTimestamp(result.fetchedAt);
 
-      // Check if a new result came out for the pinned today bet
-      if (_pinnedTodayBet != null) {
-        final latestForGame = _todaysDraws.where(
-          (d) => d.gameCode.toLowerCase() == _pinnedTodayBet!.gameCode.toLowerCase(),
-        );
-        if (latestForGame.isNotEmpty) {
+      // Update each pinned bet when a new result comes out for its game
+      if (_pinnedTodayBets.isNotEmpty) {
+        final updatedBets = <_PinnedBetEntry>[];
+        for (final entry in _pinnedTodayBets) {
+          final latestForGame = _todaysDraws.where(
+            (d) => d.gameCode.toLowerCase() == entry.ticket.gameCode.toLowerCase(),
+          );
+          if (latestForGame.isEmpty) {
+            updatedBets.add(entry);
+            continue;
+          }
           final latestId = latestForGame.first.id;
-          if (_pinnedBetRevealed && latestId != _pinnedBetBaselineDrawId) {
+          if (entry.revealed && latestId != entry.baselineDrawId) {
             // A subsequent new result came out after it was already revealed -> remove it
-            _pinnedTodayBet = null;
-            _pinnedBetBaselineDrawId = null;
-            _pinnedBetRevealed = false;
-          } else if (!_pinnedBetRevealed && latestId != _pinnedBetBaselineDrawId) {
-            // New result just came out -> reveal won (green) or missed (red)
-            _pinnedBetRevealed = true;
-            _pinnedBetBaselineDrawId = latestId;
+            continue;
+          } else if (!entry.revealed && latestId != entry.baselineDrawId) {
+            updatedBets.add(
+              _PinnedBetEntry(
+                ticket: entry.ticket,
+                baselineDrawId: latestId,
+                revealed: true,
+              ),
+            );
+          } else {
+            updatedBets.add(entry);
           }
         }
+        _pinnedTodayBets = updatedBets;
       }
     } catch (e) {
       debugPrint('refreshTodaysResults error: $e');

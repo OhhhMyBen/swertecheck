@@ -27,7 +27,7 @@ class TodayScreen extends StatelessWidget {
     final tl = state.isTagalog;
     final draws = state.filteredTodaysDraws;
     final topWin = state.topWinningMatch;
-    final pinnedResult = state.pinnedTodayBetResult;
+    final pinnedResults = state.pinnedTodayBetResults;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
@@ -151,15 +151,15 @@ class TodayScreen extends StatelessWidget {
         ),
         const SizedBox(height: 16),
 
-        // Pinned Today's Bet Card (waiting -> green won / red missed)
-        if (pinnedResult != null) ...[
+        // Pinned Today's Bet Cards (supports multiple bets for the same game)
+        for (final pinnedResult in pinnedResults) ...[
           _PinnedTodayBetCard(
             result: pinnedResult,
             palette: p,
             isTagalog: tl,
             ballScale: state.uiScale,
-            onReplaceBet: () => _openPinBetModal(context),
-            onClear: state.clearPinnedTodayBet,
+            onAddAnother: () => _openPinBetModal(context),
+            onClear: () => state.removePinnedTodayBet(pinnedResult.ticket.id),
           ),
           const SizedBox(height: 16),
         ],
@@ -539,7 +539,7 @@ class _PinnedTodayBetCard extends StatelessWidget {
   final SwertePalette palette;
   final bool isTagalog;
   final double ballScale;
-  final VoidCallback onReplaceBet;
+  final VoidCallback onAddAnother;
   final VoidCallback onClear;
 
   const _PinnedTodayBetCard({
@@ -547,7 +547,7 @@ class _PinnedTodayBetCard extends StatelessWidget {
     required this.palette,
     required this.isTagalog,
     required this.ballScale,
-    required this.onReplaceBet,
+    required this.onAddAnother,
     required this.onClear,
   });
 
@@ -674,7 +674,7 @@ class _PinnedTodayBetCard extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               OutlinedButton(
-                onPressed: onReplaceBet,
+                onPressed: onAddAnother,
                 style: OutlinedButton.styleFrom(
                   backgroundColor: palette.surfaceCard,
                   side: BorderSide(color: border),
@@ -682,7 +682,7 @@ class _PinnedTodayBetCard extends StatelessWidget {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
                 child: Text(
-                  isTagalog ? 'Palitan' : 'New Bet',
+                  isTagalog ? '+ Dagdag' : '+ Add Bet',
                   style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: border),
                 ),
               ),
@@ -889,7 +889,7 @@ class _TodayBetPickerSheetState extends State<_TodayBetPickerSheet> {
             FilledButton.icon(
               onPressed: ready
                   ? () async {
-                      await widget.state.setPinnedTodayBet(
+                      await widget.state.addPinnedTodayBet(
                         gameCode: _selectedGame,
                         numbers: List<int>.from(_picked),
                       );

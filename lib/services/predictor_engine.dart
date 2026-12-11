@@ -1,10 +1,10 @@
 import 'dart:math';
 import '../models/lotto_models.dart';
-import '../predictor/chatgpt_lotto_prediction_algorithm.dart';
-import '../predictor/claude_lotto_prediction_algorithm.dart';
-import '../predictor/gemini_lotto_prediction_algorithm.dart';
-import '../predictor/grok_lotto_prediction_algorithm.dart';
-import '../predictor/lotto_prediction_algorithm.dart';
+import '../predictor/chatgpt_lotto_prediction_algorithm.dart' as chatgpt_algo;
+import '../predictor/claude_lotto_prediction_algorithm.dart' as claude_algo;
+import '../predictor/gemini_lotto_prediction_algorithm.dart' as gemini_algo;
+import '../predictor/grok_lotto_prediction_algorithm.dart' as grok_algo;
+import '../predictor/lotto_prediction_algorithm.dart' as base_algo;
 
 enum PredictionAlgorithmType {
   gemini,
@@ -15,7 +15,7 @@ enum PredictionAlgorithmType {
 
 class PredictorEngine {
   static int maxNumberForGame(String gameCode) =>
-      LottoPredictionAlgorithm.maxNumberForGame(gameCode);
+      base_algo.LottoPredictionAlgorithm.maxNumberForGame(gameCode);
 
   static String algorithmDisplayName(PredictionAlgorithmType type) {
     return switch (type) {
@@ -32,19 +32,23 @@ class PredictorEngine {
     PredictionAlgorithmType algorithm = PredictionAlgorithmType.gemini,
   }) {
     return switch (algorithm) {
-      PredictionAlgorithmType.gemini => GeminiLottoPredictionAlgorithm.computeHotCold(
+      PredictionAlgorithmType.gemini =>
+        gemini_algo.GeminiLottoPredictionAlgorithm.computeHotCold(
           recentDraws: history,
           gameCode: gameCode,
         ),
-      PredictionAlgorithmType.claude => ClaudeLottoPredictionAlgorithm.computeHotCold(
+      PredictionAlgorithmType.claude =>
+        claude_algo.ClaudeLottoPredictionAlgorithm.computeHotCold(
           recentDraws: history,
           gameCode: gameCode,
         ),
-      PredictionAlgorithmType.chatgpt => ChatGptLottoPredictionAlgorithm.computeHotCold(
+      PredictionAlgorithmType.chatgpt =>
+        base_algo.LottoPredictionAlgorithm.computeHotCold(
           recentDraws: history,
           gameCode: gameCode,
         ),
-      PredictionAlgorithmType.grok => GrokLottoPredictionAlgorithm.computeHotCold(
+      PredictionAlgorithmType.grok =>
+        grok_algo.LottoPredictionAlgorithm.computeHotCold(
           recentDraws: history,
           gameCode: gameCode,
         ),
@@ -58,22 +62,26 @@ class PredictorEngine {
     Random? random,
   }) {
     return switch (algorithm) {
-      PredictionAlgorithmType.gemini => GeminiLottoPredictionAlgorithm.predictNextSets(
+      PredictionAlgorithmType.gemini =>
+        gemini_algo.GeminiLottoPredictionAlgorithm.predictNextSets(
           recentDraws: history,
           gameCode: gameCode,
           random: random,
         ),
-      PredictionAlgorithmType.claude => ClaudeLottoPredictionAlgorithm.predictNextSets(
+      PredictionAlgorithmType.claude =>
+        claude_algo.ClaudeLottoPredictionAlgorithm.predictNextSets(
           recentDraws: history,
           gameCode: gameCode,
           random: random,
         ),
-      PredictionAlgorithmType.chatgpt => ChatGptLottoPredictionAlgorithm.predictNextSets(
+      PredictionAlgorithmType.chatgpt =>
+        chatgpt_algo.LottoPredictionAlgorithm.predictNextSets(
           recentDraws: history,
           gameCode: gameCode,
           random: random,
         ),
-      PredictionAlgorithmType.grok => GrokLottoPredictionAlgorithm.predictNextSets(
+      PredictionAlgorithmType.grok =>
+        grok_algo.LottoPredictionAlgorithm.predictNextSets(
           recentDraws: history,
           gameCode: gameCode,
           random: random,

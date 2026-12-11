@@ -107,6 +107,36 @@ void main() {
     final insights = PredictorEngine.computeHotCold(history, '6/55');
     expect(insights.hotNumbers, [19, 27, 38]);
     expect(insights.coldNumbers.length, 3);
+
+    // Verify all 4 algorithms (Gemini, Claude, ChatGPT, Grok) work for 6-ball & 3D
+    for (final algo in PredictionAlgorithmType.values) {
+      final sets655 = PredictorEngine.generateLuckySets(
+        history,
+        '6/55',
+        algorithm: algo,
+        random: Random(42),
+      );
+      expect(sets655.length, 3, reason: '${algo.name} should return 3 sets for 6/55');
+      for (final s in sets655) {
+        expect(s.numbers.length, 6);
+        expect(s.numbers.toSet().length, 6);
+      }
+
+      final sets3d = PredictorEngine.generateLuckySets(
+        const [],
+        '3D',
+        algorithm: algo,
+        random: Random(42),
+      );
+      expect(sets3d.length, 3, reason: '${algo.name} should return 3 sets for 3D');
+      for (final s in sets3d) {
+        expect(s.numbers.length, 3);
+      }
+
+      final hc = PredictorEngine.computeHotCold(history, '6/55', algorithm: algo);
+      expect(hc.hotNumbers.length, 3);
+      expect(hc.coldNumbers.length, 3);
+    }
   });
 
   test('PcsoService parses GridView HTML table rows', () {

@@ -202,14 +202,17 @@ class _GameLuckyPicksCard extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        sets[idx].label,
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w700,
-                          color: palette.primary,
+                      Expanded(
+                        child: Text(
+                          sets[idx].label,
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                            color: palette.primary,
+                          ),
                         ),
                       ),
+                      const SizedBox(width: 8),
                       InkWell(
                         onTap: () => state.toggleSaveLuckySetForGame(gameCode, idx),
                         borderRadius: BorderRadius.circular(999),

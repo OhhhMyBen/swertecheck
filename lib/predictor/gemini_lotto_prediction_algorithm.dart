@@ -1,4 +1,5 @@
 import 'dart:math';
+
 import '../models/lotto_models.dart';
 import 'lotto_prediction_algorithm.dart';
 
